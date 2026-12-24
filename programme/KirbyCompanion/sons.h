@@ -1,0 +1,18 @@
+// Petits sons originaux calculés en direct (aucun fichier audio). Testable sur PC.
+#pragma once
+#include <stdint.h>
+
+enum Son : uint8_t { SON_AUCUN, SON_BONJOUR, SON_CONTENT, SON_BOOP, SON_RONRON,
+                     SON_GROGNE, SON_DODO, SON_REVEIL,
+                     SON_ETOURDI, NB_SONS };
+
+struct Synthe {
+  void jouer(Son s);
+  bool actif() const { return pas != nullptr; }
+  int16_t echantillon();
+
+ private:
+  const struct Pas *pas = nullptr;
+  uint32_t n = 0;
+  float phase = 0;
+};
