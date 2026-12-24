@@ -1,0 +1,53 @@
+#include "sons.h"
+#include "config.h"
+#include <math.h>
+
+// Un pas = un glissement de f0 à f1 (Hz) pendant ms. tremolo en Hz, grain = harmoniques (0..1).
+struct Pas { uint16_t f0, f1, ms; float volume, tremolo, grain; };
+
+// ms == 0 termine la séquence ; volume == 0 fait un silence.
+static const Pas BONJOUR[] = {{420, 640, 130, .7f, 0, .2f}, {0, 0, 50, 0, 0, 0},
+                              {560, 500, 90, .6f, 0, .2f}, {500, 930, 210, .8f, 0, .2f}, {}};
+static const Pas CONTENT[] = {{700, 1050, 90, .7f, 0, .1f}, {0, 0, 35, 0, 0, 0},
+                              {820, 1240, 130, .8f, 18, .1f}, {}};
+static const Pas BOOP[]    = {{950, 480, 70, .8f, 0, .3f}, {480, 720, 80, .6f, 0, .3f}, {}};
+static const Pas RONRON[]  = {{300, 330, 550, .6f, 24, .6f}, {330, 290, 600, .6f, 22, .6f}, {}};
+static const Pas GROGNE[]  = {{340, 260, 220, .8f, 32, .9f}, {0, 0, 60, 0, 0, 0},
+                              {310, 220, 380, .8f, 36, .9f}, {}};
+static const Pas DODO[]    = {{620, 430, 420, .5f, 5, .1f}, {0, 0, 140, 0, 0, 0},
+                              {470, 310, 650, .4f, 4, .1f}, {}};
+static const Pas REVEIL[]  = {{330, 390, 200, .5f, 0, .2f}, {390, 860, 230, .7f, 9, .2f}, {}};
+static const Pas ETOURDI[] = {{880, 520, 380, .7f, 11, .2f}, {700, 380, 380, .6f, 9, .2f},
+                              {520, 260, 520, .5f, 7, .2f}, {}};
+
+static const Pas *const TABLE[NB_SONS] = {nullptr, BONJOUR, CONTENT, BOOP, RONRON, GROGNE, DODO, REVEIL, ETOURDI};
+
+void Synthe::jouer(Son s) {
+  pas = s < NB_SONS ? TABLE[s] : nullptr;
+  n = 0;
+  phase = 0;
+}
+
+int16_t Synthe::echantillon() {
+  if (!pas) return 0;
+  constexpr float DEUX_PI = 6.2831853f;
+  const uint32_t total = uint32_t(pas->ms) * FREQ_AUDIO / 1000;
+  const float t = float(n) / total;
+
+  phase += (pas->f0 + (pas->f1 - pas->f0) * t) / FREQ_AUDIO;
+  if (phase >= 1) phase -= 1;
+  const float a = DEUX_PI * phase;
+  float v = sinf(a) + pas->grain * (0.5f * sinf(2 * a) + 0.33f * sinf(3 * a));
+  v /= 1 + 0.83f * pas->grain;
+  if (pas->tremolo > 0) v *= 0.65f + 0.35f * sinf(DEUX_PI * pas->tremolo * n / FREQ_AUDIO);
+
+  // 8 ms d'attaque et 25 ms de chute : pas de claquement entre deux pas
+  const float attaque = n / (0.008f * FREQ_AUDIO), chute = (total - n) / (0.025f * FREQ_AUDIO);
+  v *= pas->volume * fminf(1, fminf(attaque, chute));
+
+  if (++n >= total) {
+    n = 0;
+    if ((++pas)->ms == 0) pas = nullptr;
+  }
+  return int16_t(v * 26000);
+}
