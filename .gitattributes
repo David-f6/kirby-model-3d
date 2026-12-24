@@ -1,0 +1,5 @@
+*.stl binary
+*.3mf binary
+*.bin binary
+programme/libraries/** linguist-vendored
+programme/KirbyCompanion/images.h linguist-generated
