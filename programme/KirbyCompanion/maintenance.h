@@ -1,13 +1,10 @@
 #pragma once
-#include <Arduino_GFX_Library.h>
-#include "reglages.h"
+#include "compagnon.h"
+#include "stockage.h"
 
-// WiFi de la maison + mise à jour depuis l'IDE Arduino (ArduinoOTA), sans bloquer le visage.
-void demarrerWifi(const Reglages &r, Arduino_GFX *toile);
-void gererWifi();
-
-// Point d'accès + page web (réglages et envoi d'un .bin). Ne rend pas la main : redémarre.
-[[noreturn]] void modeMaintenance(Reglages &r, Arduino_GFX *toile);
+// Point d'accès + page web : réglages et envoi d'un .bin. Ne rend pas la main : redémarre.
+// toucher() renvoie true quand un doigt est posé sur l'écran.
+[[noreturn]] void modeReglages(Compagnon &c, Acces &a, bool (*toucher)());
 
 // Confirme que le nouveau programme fonctionne ; sinon la carte reprend l'ancien.
 void validerProgramme();

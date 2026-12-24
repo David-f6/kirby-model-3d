@@ -27,6 +27,11 @@ void Comportement::forcer(Etat e, Image i, uint32_t duree, uint32_t t) {
   fin = t + duree;
 }
 
+void Comportement::reveiller(uint32_t t) {
+  dernierContact = t;
+  if (etat == STATE_SLEEP || etat == STATE_YAWN) etat = STATE_IDLE;
+}
+
 // Sourire, avec une courte mimique de temps en temps et un air inquiet si on l'oublie.
 Image Comportement::imageAuRepos(uint32_t t) {
   static const Image MIMIQUES[] = {IMG_PETIT_O, IMG_JOYEUX, IMG_CLIN, IMG_MALIN};
@@ -39,14 +44,10 @@ Image Comportement::imageAuRepos(uint32_t t) {
   return atteint(t, finMimique) ? IMG_SOURIRE : mimique;
 }
 
-void Comportement::appui(uint32_t t, int x, int y) {
+void Comportement::reagir(uint32_t t) {
   static const Image RIRES[] = {IMG_RIRE, IMG_JOYEUX, IMG_CLIN, IMG_ECLAT, IMG_FOU};
-  presse = true;
-  bouge = maintenanceDemandee = false;
-  debutAppui = t;
-  x0 = xp = x;
-  y0 = yp = y;
-  chemin = 0;
+  enAttente = false;
+  calin = true;
 
   if (etat == STATE_SLEEP) {
     forcer(STATE_HAPPY, IMG_JOYEUX, 1500, t);
@@ -77,7 +78,7 @@ void Comportement::appui(uint32_t t, int x, int y) {
     return;
   }
 
-  const float d = hypotf(x - TAILLE / 2, y - TAILLE / 2);
+  const float d = hypotf(x0 - TAILLE / 2, y0 - TAILLE / 2);
   if (d < 80) {
     forcer(STATE_BOOP, IMG_CHOC, DUREE_BOOP, t);
     son = SON_BOOP;
@@ -90,36 +91,48 @@ void Comportement::appui(uint32_t t, int x, int y) {
   }
 }
 
-void Comportement::maj(uint32_t t, bool touche, int x, int y) {
+void Comportement::maj(uint32_t t, bool touche, int x, int y, bool reactions) {
   son = SON_AUCUN;
-  maintenance = false;
+  maintenance = calin = false;
 
   if (touche) {
     vuEn = dernierContact = t;
     if (!presse) {
-      appui(t, x, y);
+      presse = enAttente = true;
+      bouge = maintenanceDemandee = false;
+      debutAppui = t;
+      x0 = xp = x;
+      y0 = yp = y;
+      chemin = 0;
     } else {
       chemin += hypotf(x - xp, y - yp);
       xp = x;
       yp = y;
-      if (hypotf(x - x0, y - y0) > 45) bouge = true;
+      const float d = hypotf(x - x0, y - y0);
+      if (d > 45) bouge = true;
+      if (d > 25) enAttente = false;  // glissement : ce n'est pas une tape
     }
   } else if (presse && t - vuEn > 100) {
     presse = false;  // 100 ms de tolérance si le tactile rate une lecture
+  }
+  if (enAttente && (t - debutAppui >= APPUI_REACTION || !presse)) {
+    if (reactions) reagir(t);
+    enAttente = false;
   }
 
   progression = 0;
   const bool puni = etat == STATE_ANGRY || etat == STATE_DIZZY;
   if (presse && !bouge) {
     const uint32_t duree = t - debutAppui;
-    if (duree > APPUI_JOUES && !puni) forcer(STATE_BOOP, IMG_JOUES, 300, t);
+    if (reactions && duree > APPUI_JOUES && !puni) forcer(STATE_BOOP, IMG_JOUES, 300, t);
     if (duree > APPUI_ANNEAU)
       progression = fminf(1, (duree - APPUI_ANNEAU) / float(APPUI_MAINTENANCE - APPUI_ANNEAU));
     if (duree >= APPUI_MAINTENANCE && !maintenanceDemandee) maintenance = maintenanceDemandee = true;
-  } else if (presse && chemin > 250) {  // caresse
+  } else if (reactions && presse && chemin > 250 && t - debutAppui > 600) {  // caresse
     if (!puni) forcer(STATE_HAPPY, IMG_RIRE, 1200, t);
     if (etat == STATE_HAPPY && t - dernierRonron > 1300) {
       dernierRonron = t;
+      calin = true;
       son = SON_RONRON;
     }
   }
