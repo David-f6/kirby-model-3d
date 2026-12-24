@@ -4,7 +4,8 @@
 
 enum Son : uint8_t { SON_AUCUN, SON_BONJOUR, SON_CONTENT, SON_BOOP, SON_RONRON,
                      SON_GROGNE, SON_DODO, SON_REVEIL,
-                     SON_ETOURDI, NB_SONS };
+                     SON_ETOURDI, SON_POP, SON_RATE, SON_GAGNE, SON_NOTIF, SON_ALARME, SON_FETE,
+                     SON_PAGE, NB_SONS };
 
 struct Synthe {
   void jouer(Son s);

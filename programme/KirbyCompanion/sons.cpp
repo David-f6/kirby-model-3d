@@ -19,8 +19,20 @@ static const Pas DODO[]    = {{620, 430, 420, .5f, 5, .1f}, {0, 0, 140, 0, 0, 0}
 static const Pas REVEIL[]  = {{330, 390, 200, .5f, 0, .2f}, {390, 860, 230, .7f, 9, .2f}, {}};
 static const Pas ETOURDI[] = {{880, 520, 380, .7f, 11, .2f}, {700, 380, 380, .6f, 9, .2f},
                               {520, 260, 520, .5f, 7, .2f}, {}};
+static const Pas POP[]     = {{600, 1500, 45, .7f, 0, .1f}, {}};
+static const Pas RATE[]    = {{260, 150, 160, .7f, 40, .8f}, {}};
+static const Pas GAGNE[]   = {{610, 610, 90, .7f, 0, .3f}, {0, 0, 30, 0, 0, 0}, {770, 770, 90, .7f, 0, .3f},
+                              {0, 0, 30, 0, 0, 0}, {690, 1380, 320, .8f, 14, .3f}, {}};
+static const Pas NOTIF[]   = {{740, 760, 130, .6f, 0, .15f}, {0, 0, 60, 0, 0, 0}, {990, 960, 260, .5f, 6, .15f}, {}};
+static const Pas ALARME[]  = {{820, 980, 160, .8f, 0, .4f}, {0, 0, 70, 0, 0, 0}, {820, 980, 160, .8f, 0, .4f},
+                              {0, 0, 70, 0, 0, 0}, {980, 1240, 300, .9f, 10, .4f}, {}};
+static const Pas FETE[]    = {{520, 700, 120, .7f, 0, .3f}, {0, 0, 40, 0, 0, 0}, {620, 840, 120, .7f, 0, .3f},
+                              {0, 0, 40, 0, 0, 0}, {740, 1000, 120, .8f, 0, .3f}, {0, 0, 90, 0, 0, 0},
+                              {1000, 760, 160, .7f, 0, .3f}, {760, 1320, 420, .8f, 12, .3f}, {}};
+static const Pas PAGE_[]   = {{900, 1020, 28, .3f, 0, 0}, {}};
 
-static const Pas *const TABLE[NB_SONS] = {nullptr, BONJOUR, CONTENT, BOOP, RONRON, GROGNE, DODO, REVEIL, ETOURDI};
+static const Pas *const TABLE[NB_SONS] = {nullptr, BONJOUR, CONTENT, BOOP, RONRON, GROGNE, DODO, REVEIL,
+                                          ETOURDI, POP, RATE, GAGNE, NOTIF, ALARME, FETE, PAGE_};
 
 void Synthe::jouer(Son s) {
   pas = s < NB_SONS ? TABLE[s] : nullptr;

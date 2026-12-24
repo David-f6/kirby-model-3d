@@ -1,42 +1,14 @@
 #include "maintenance.h"
+#include "affichage.h"
 #include "config.h"
-#include <ArduinoOTA.h>
-#include <Preferences.h>
+#include "reseau.h"
+#include "scene.h"
+#include <DNSServer.h>
 #include <Update.h>
 #include <WebServer.h>
 #include <WiFi.h>
 #include <esp_ota_ops.h>
-
-static Arduino_GFX *toile;
-static String motOta;
-static bool wifiVoulu = false, otaPret = false;
-
-// ---------- Réglages ----------
-
-void Reglages::charger() {
-  Preferences p;
-  if (!p.begin("figurine", true)) {  // premier démarrage : rien d'enregistré
-    volume = VOLUME_DEFAUT;
-    return;
-  }
-  ssid = p.getString("ssid", "");
-  motDePasse = p.getString("mdp", "");
-  motDePasseOta = p.getString("ota", "");
-  rotation = p.getUChar("rot", 0) & 3;
-  volume = min<uint8_t>(p.getUChar("vol", VOLUME_DEFAUT), 100);
-  p.end();
-}
-
-void Reglages::enregistrer() const {
-  Preferences p;
-  p.begin("figurine", false);
-  p.putString("ssid", ssid);
-  p.putString("mdp", motDePasse);
-  p.putString("ota", motDePasseOta);
-  p.putUChar("rot", rotation);
-  p.putUChar("vol", volume);
-  p.end();
-}
+#include <qrcode.h>
 
 // ---------- Retour à l'ancien programme en cas de panne ----------
 
@@ -52,57 +24,34 @@ void validerProgramme() {
   }
 }
 
-// ---------- Affichage ----------
+// ---------- Écran ----------
 
-static void ligne(const String &texte, int y, int taille = 2) {
-  toile->setTextSize(taille);
-  toile->setCursor((TAILLE - int(texte.length()) * 6 * taille) / 2, y);
-  toile->print(texte);
+static EcranReglages vue;
+static uint32_t qr[41][2];
+static int progression = 0;
+
+static void dessinReglages(Toile &g, const void *) { dessinerReglages(g, vue); }
+static void dessinPreparation(Toile &g, const void *) { dessinerAttente(g, "Réglages", "Je cherche les réseaux WiFi…", -1); }
+static void dessinAuRevoir(Toile &g, const void *) { dessinerAttente(g, "C'est noté !", "Je redémarre…", -1); }
+static void dessinMaj(Toile &g, const void *) { dessinerAttente(g, "Mise à jour", "Ne me débranche pas !", progression); }
+
+static void garderQr(esp_qrcode_handle_t q) {
+  vue.coteQr = esp_qrcode_get_size(q);
+  if (vue.coteQr > 41) vue.coteQr = 0;
+  memset(qr, 0, sizeof qr);
+  for (int y = 0; y < vue.coteQr; ++y)
+    for (int x = 0; x < vue.coteQr; ++x)
+      if (esp_qrcode_get_module(q, x, y)) qr[y][x / 32] |= 1u << (x % 32);
 }
 
-static void ecranMiseAJour(int pourcent) {
-  static int dernier = -1;
-  if (pourcent == dernier) return;
-  dernier = pourcent;
-  toile->fillScreen(0x0000);
-  toile->setTextColor(0xFFFF);
-  ligne("MISE A JOUR", 170, 3);
-  ligne("Ne pas debrancher", 215);
-  toile->drawRect(113, 255, 240, 22, 0xFFFF);
-  toile->fillRect(116, 258, 234 * constrain(pourcent, 0, 100) / 100, 16, 0xFFFF);
-  toile->flush();
-}
+// ---------- Page web ----------
 
-// ---------- WiFi de la maison ----------
-
-void demarrerWifi(const Reglages &r, Arduino_GFX *t) {
-  toile = t;
-  motOta = r.motDePasseOta;
-  wifiVoulu = r.ssid.length() && motOta.length() >= 8;
-  if (!wifiVoulu) return;
-  WiFi.mode(WIFI_STA);
-  WiFi.setAutoReconnect(true);
-  WiFi.begin(r.ssid.c_str(), r.motDePasse.c_str());
-}
-
-void gererWifi() {
-  if (!wifiVoulu) return;
-  if (!otaPret) {
-    if (WiFi.status() != WL_CONNECTED) return;
-    ArduinoOTA.setHostname("kirby-robot");
-    ArduinoOTA.setPassword(motOta.c_str());
-    ArduinoOTA.onStart([] { ecranMiseAJour(0); });
-    ArduinoOTA.onProgress([](unsigned fait, unsigned total) {
-      if (total) ecranMiseAJour(uint64_t(fait) * 100 / total);
-    });
-    ArduinoOTA.begin();
-    otaPret = true;
-    Serial.printf("WiFi connecte, mise a jour possible sur %s\n", WiFi.localIP().toString().c_str());
-  }
-  ArduinoOTA.handle();
-}
-
-// ---------- Mode maintenance ----------
+static Compagnon *moi;
+static Acces *acces;
+static String reseaux;
+static WebServer serveur(80);
+static uint32_t derniereActivite;
+static bool installe = false;
 
 static String echapper(const String &s) {
   String r;
@@ -115,118 +64,220 @@ static String echapper(const String &s) {
   return r;
 }
 
-static String page(const Reglages &r, const String &message) {
-  String h = F("<!doctype html><html lang=fr><meta charset=utf-8>"
-               "<meta name=viewport content='width=device-width'><title>Figurine</title>"
-               "<style>body{font:16px sans-serif;max-width:26em;margin:2em auto;padding:0 1em}"
-               "label{display:block;margin:.8em 0}input,select{width:100%;padding:.5em;"
-               "box-sizing:border-box}button{padding:.7em 1.2em}</style><h1>Figurine</h1>");
-  if (message.length()) h += "<p><b>" + message + "</b></p>";
-  h += F("<h2>Programme</h2><form method=post action=/maj enctype=multipart/form-data>"
-         "<label>Fichier KirbyCompanion.ino.bin<input type=file name=f accept=.bin required></label>"
-         "<button>Installer</button></form>"
-         "<h2>R&eacute;glages</h2><form method=post action=/reglages>");
-  h += "<label>WiFi 2,4 GHz (facultatif)<input name=ssid maxlength=32 value=\"" + echapper(r.ssid) + "\"></label>";
-  h += F("<label>Mot de passe WiFi (vide : inchang&eacute;)<input name=mdp type=password maxlength=63></label>"
-         "<label>Mot de passe de mise &agrave; jour, 8 caract&egrave;res minimum (vide : inchang&eacute;)"
-         "<input name=ota type=password minlength=8 maxlength=63></label>"
-         "<label>Orientation de l'image<select name=rot>");
+static String champ(const char *titre, const char *nom, const String &valeur, const char *attributs = "") {
+  return String("<label>") + titre + "<input name=" + nom + " value=\"" + echapper(valeur) + "\" " + attributs + "></label>";
+}
+
+static String nombre(const char *titre, const char *nom, int v, int mini, int maxi) {
+  return champ(titre, nom, String(v), ("type=number min=" + String(mini) + " max=" + String(maxi)).c_str());
+}
+
+static String coche(const char *titre, const char *nom, bool v) {
+  return String("<label class=c><input type=checkbox name=") + nom + (v ? " checked> " : "> ") + titre + "</label>";
+}
+
+static void envoyerPage(int code, const String &message) {
+  const Config &c = moi->config;
+  char heure[8], anniv[8] = "";
+  snprintf(heure, sizeof heure, "%02d:%02d", c.reveilH, c.reveilM);
+  if (c.annivMois) snprintf(anniv, sizeof anniv, "%02d/%02d", c.annivJour, c.annivMois);
+  String h;
+  h.reserve(9000);
+  h = F("<!doctype html><html lang=fr><meta charset=utf-8><meta name=viewport content='width=device-width'>"
+        "<title>Mon compagnon</title><style>"
+        "body{font:17px system-ui,sans-serif;max-width:27em;margin:0 auto;padding:1em;background:#fff3e6;color:#22162c}"
+        "h1{color:#d6336c}fieldset{border:0;background:#fff;border-radius:1em;margin:1em 0;padding:1em}"
+        "legend{font-weight:700;font-size:1.1em;float:left;width:100%}legend+*{clear:both}label{display:block;margin:.8em 0}"
+        "input,select,textarea{display:block;width:100%;padding:.6em;margin-top:.2em;box-sizing:border-box;font:inherit;"
+        "border:1px solid #cbb;border-radius:.6em}.c input{display:inline;width:auto}"
+        "button{width:100%;padding:.9em;border:0;border-radius:1em;background:#d6336c;color:#fff;font:inherit;font-weight:700}"
+        ".m{background:#c3f0df;padding:1em;border-radius:1em}</style><h1>Mon compagnon</h1>");
+  if (message.length()) h += "<p class=m>" + message + "</p>";
+  h += F("<form method=post action=/reglages><fieldset><legend>WiFi</legend>"
+         "<p>Pour l'heure et la météo. Sans WiFi, tout le reste fonctionne.</p>");
+  h += champ("Réseau (2,4 GHz)", "ssid", acces->ssid, "list=r maxlength=32 autocomplete=off");
+  h += "<datalist id=r>" + reseaux + "</datalist>";
+  h += champ("Mot de passe (vide : inchangé)", "mdp", "", "type=password maxlength=63");
+  h += champ("Ville pour la météo", "ville", c.ville, "maxlength=38");
+  h += F("</fieldset><fieldset><legend>Toi</legend>");
+  h += champ("Prénom", "prenom", c.prenom, "maxlength=20");
+  h += champ("Anniversaire (JJ/MM)", "anniv", anniv, "maxlength=5 placeholder=14/07");
+  h += "<label>Messages, un par ligne<textarea name=messages rows=8 maxlength=900>" + echapper(c.messages) + "</textarea></label>";
+  h += coche("Afficher parfois un message sans qu'on le demande", "doux", c.motsDoux);
+  h += F("</fieldset><fieldset><legend>Réveil et pauses</legend>");
+  h += coche("Réveil activé", "reveil", c.reveilActif);
+  h += champ("Heure du réveil", "heure", heure, "type=time");
+  h += coche("Seulement du lundi au vendredi", "semaine", c.reveilSemaine);
+  h += champ("Texte du réveil", "rtexte", c.reveilTexte, "maxlength=38");
+  h += nombre("Concentration (minutes)", "focus", c.focusMin, 5, 90);
+  h += nombre("Pause (minutes)", "pause", c.pauseMin, 1, 60);
+  h += nombre("Rappel de pause toutes les … minutes (0 : jamais)", "rappel", c.rappelMin, 0, 240);
+  h += F("</fieldset><fieldset><legend>Écran et son</legend>");
+  h += nombre("Volume (0 à 100)", "volume", c.volume, 0, 100);
+  h += nombre("Luminosité (30 à 255)", "lum", c.luminosite, 30, 255);
+  h += nombre("Nuit silencieuse et tamisée : début (heure)", "nd", c.nuitDebut, 0, 23);
+  h += nombre("Fin (heure, identique au début : pas de nuit)", "nf", c.nuitFin, 0, 23);
+  h += coche("Neige en décembre", "saisons", c.saisons);
+  h += "<label>Orientation de l'image<select name=rot>";
   for (int i = 0; i < 4; ++i)
-    h += "<option value=" + String(i) + (i == r.rotation ? " selected>" : ">") + String(i * 90) + "&deg;</option>";
-  h += "</select></label><label>Volume (0 &agrave; 100)<input name=vol type=number min=0 max=100 value=" +
-       String(r.volume) + "></label><button>Enregistrer et red&eacute;marrer</button></form></html>";
-  return h;
+    h += "<option value=" + String(i) + (i == c.rotation ? " selected>" : ">") + String(i * 90) + "°</option>";
+  h += F("</select></label></fieldset><button>Enregistrer</button>"
+         "<details><summary><br>Avancé</summary>");
+  h += champ("Mot de passe pour programmer par WiFi depuis l'IDE (8 caractères minimum, vide : inchangé)", "ota", "",
+             "type=password minlength=8 maxlength=63");
+  h += F("</details></form><details><summary>Installer un nouveau programme</summary>"
+         "<form method=post action=/maj enctype=multipart/form-data><input type=file name=f accept=.bin required>"
+         "<br><button>Installer</button></form></details></html>");
+  serveur.send(code, "text/html; charset=utf-8", h);
+}
+
+template <size_t N>
+static void copier(char (&dest)[N], const String &s) {
+  size_t n = min(s.length(), N - 1);
+  while (n < s.length() && n > 0 && (s[n] & 0xC0) == 0x80) --n;  // ne pas couper une lettre accentuée
+  memcpy(dest, s.c_str(), n);
+  memset(dest + n, 0, N - n);
+}
+
+static int entier(const char *nom, int mini, int maxi, int ancien) {
+  const String s = serveur.arg(nom);
+  return s.length() ? constrain(s.toInt(), mini, maxi) : ancien;
 }
 
 [[noreturn]] static void redemarrer() {
-  delay(800);  // laisse partir la réponse HTTP
+  afficher(dessinAuRevoir, nullptr);
+  delay(1200);  // laisse partir la réponse
   ESP.restart();
   while (true) delay(1000);
 }
 
-void modeMaintenance(Reglages &r, Arduino_GFX *t) {
-  toile = t;
-  static WebServer serveur(80);
-  static uint32_t derniereActivite;
-  static bool installe = false;
+static void recevoirReglages() {
+  Config &c = moi->config;
+  const String ssid = serveur.arg("ssid"), mdp = serveur.arg("mdp");
+  const bool change = ssid != acces->ssid || mdp.length();
+  if (ssid != acces->ssid || mdp.length()) acces->motDePasse = mdp;
+  acces->ssid = ssid;
+  if (serveur.arg("ota").length() >= 8) acces->motDePasseOta = serveur.arg("ota");
+  acces->aVerifier = change && ssid.length();
+
+  String ville = serveur.arg("ville"), prenom = serveur.arg("prenom");
+  ville.trim(), prenom.trim();
+  copier(c.ville, ville);
+  copier(c.prenom, prenom);
+  copier(c.messages, serveur.arg("messages"));
+  copier(c.reveilTexte, serveur.arg("rtexte"));
+  int j = 0, m = 0;
+  if (sscanf(serveur.arg("anniv").c_str(), "%d/%d", &j, &m) == 2 && j >= 1 && j <= 31 && m >= 1 && m <= 12)
+    c.annivJour = j, c.annivMois = m;
+  else c.annivJour = c.annivMois = 0;
+  int hh, mm;
+  if (sscanf(serveur.arg("heure").c_str(), "%d:%d", &hh, &mm) == 2 && hh >= 0 && hh < 24 && mm >= 0 && mm < 60)
+    c.reveilH = hh, c.reveilM = mm;
+  c.reveilActif = serveur.hasArg("reveil");
+  c.reveilSemaine = serveur.hasArg("semaine");
+  c.motsDoux = serveur.hasArg("doux");
+  c.saisons = serveur.hasArg("saisons");
+  c.focusMin = entier("focus", 5, 90, c.focusMin);
+  c.pauseMin = entier("pause", 1, 60, c.pauseMin);
+  c.rappelMin = entier("rappel", 0, 240, c.rappelMin);
+  c.volume = entier("volume", 0, 100, c.volume);
+  c.luminosite = entier("lum", 30, 255, c.luminosite);
+  c.nuitDebut = entier("nd", 0, 23, c.nuitDebut);
+  c.nuitFin = entier("nf", 0, 23, c.nuitFin);
+  c.rotation = entier("rot", 0, 3, c.rotation);
+  enregistrerConfig(c);
+  enregistrerAcces(*acces);
+  envoyerPage(200, "C'est enregistré ! Je redémarre, tu peux fermer cette page.");
+  redemarrer();
+}
+
+static void recevoirFichier() {
+  HTTPUpload &u = serveur.upload();
   derniereActivite = millis();
-
-  if (otaPret) ArduinoOTA.end();
-  WiFi.disconnect(true);
-  WiFi.mode(WIFI_AP);
-  // Mot de passe tiré au hasard à chaque fois et visible seulement sur l'écran.
-  const String nom = "Figurine-" + String(uint32_t(ESP.getEfuseMac() >> 24) & 0xFFFF, HEX);
-  const String cle = String(10000000UL + esp_random() % 90000000UL);
-  const bool ok = WiFi.softAP(nom.c_str(), cle.c_str(), 1, 0, 1);
-
-  toile->fillScreen(0x0000);
-  toile->setTextColor(0xFFFF);
-  ligne("MAINTENANCE", 95, 3);
-  ligne(ok ? "1. WiFi du telephone" : "Erreur WiFi", 150);
-  ligne(nom, 178, 3);
-  ligne("Mot de passe", 222);
-  ligne(cle, 248, 3);
-  ligne("2. Navigateur", 296);
-  ligne("192.168.4.1", 322, 3);
-  ligne("Retour auto : 5 min", 370);
-  toile->flush();
-  Serial.printf("Maintenance : reseau %s, page http://192.168.4.1\n", nom.c_str());
-
-  serveur.on("/", HTTP_GET, [&r] {
-    derniereActivite = millis();
-    serveur.send(200, "text/html", page(r, ""));
-  });
-
-  serveur.on("/reglages", HTTP_POST, [&r] {
-    r.ssid = serveur.arg("ssid");
-    if (r.ssid.isEmpty()) r.motDePasse = "";
-    else if (serveur.arg("mdp").length()) r.motDePasse = serveur.arg("mdp");
-    if (serveur.arg("ota").length() >= 8) r.motDePasseOta = serveur.arg("ota");
-    r.rotation = serveur.arg("rot").toInt() & 3;
-    r.volume = constrain(serveur.arg("vol").toInt(), 0, 100);
-    r.enregistrer();
-    serveur.send(200, "text/html", page(r, "Enregistr&eacute;. La figurine red&eacute;marre."));
-    redemarrer();
-  });
-
-  serveur.on(
-      "/maj", HTTP_POST,
-      [&r] {
-        if (installe) {
-          serveur.send(200, "text/html", page(r, "Install&eacute;. La figurine red&eacute;marre."));
-          redemarrer();
-        }
-        const String erreur = Update.errorString();
-        serveur.send(400, "text/html", page(r, "&Eacute;chec : " + erreur + ". L'ancien programme est conserv&eacute;."));
-      },
-      [] {
-        HTTPUpload &u = serveur.upload();
-        derniereActivite = millis();
-        if (u.status == UPLOAD_FILE_START) {
-          installe = false;
-          ecranMiseAJour(0);
-          if (!Update.begin(UPDATE_SIZE_UNKNOWN)) Update.printError(Serial);
-        } else if (u.status == UPLOAD_FILE_WRITE) {
-          if (Update.isRunning() && Update.write(u.buf, u.currentSize) != u.currentSize) Update.printError(Serial);
-          const int total = serveur.clientContentLength();
-          if (total > 0) ecranMiseAJour(uint64_t(u.totalSize) * 100 / total);
-        } else if (u.status == UPLOAD_FILE_END) {
-          installe = Update.end(true);
-          if (!installe) Update.printError(Serial);
-        } else if (u.status == UPLOAD_FILE_ABORTED) {
-          Update.abort();
-        }
-      });
-
-  serveur.begin();
-  const uint32_t debut = millis();
-  bool valide = false;
-  while (millis() - derniereActivite < DUREE_MAINTENANCE) {
-    serveur.handleClient();
-    if (!valide && millis() - debut > 15000) {
-      validerProgramme();
-      valide = true;
+  if (u.status == UPLOAD_FILE_START) {
+    installe = false;
+    progression = 0;
+    afficher(dessinMaj, nullptr);
+    if (!Update.begin(UPDATE_SIZE_UNKNOWN)) Update.printError(Serial);
+  } else if (u.status == UPLOAD_FILE_WRITE) {
+    if (Update.isRunning() && Update.write(u.buf, u.currentSize) != u.currentSize) Update.printError(Serial);
+    const int total = serveur.clientContentLength();
+    const int p = total > 0 ? uint64_t(u.totalSize) * 100 / total : 0;
+    if (p != progression) {
+      progression = p;
+      afficher(dessinMaj, nullptr);
     }
+  } else if (u.status == UPLOAD_FILE_END) {
+    installe = Update.end(true);
+    if (!installe) Update.printError(Serial);
+  } else if (u.status == UPLOAD_FILE_ABORTED) {
+    Update.abort();
+  }
+}
+
+void modeReglages(Compagnon &c, Acces &a, bool (*toucher)()) {
+  moi = &c;
+  acces = &a;
+  enregistrerSouvenirs(c.souvenirs);
+  reglerLuminosite(200);
+  afficher(dessinPreparation, nullptr);
+  arreterReseau();
+
+  WiFi.mode(WIFI_STA);
+  const int n = WiFi.scanNetworks();
+  for (int i = 0; i < min(n, 15); ++i)
+    if (WiFi.SSID(i).length()) reseaux += "<option value=\"" + echapper(WiFi.SSID(i)) + "\">";
+  WiFi.scanDelete();
+
+  WiFi.mode(WIFI_AP);
+  snprintf(vue.reseau, sizeof vue.reseau, "Figurine-%04lx", (unsigned long)((ESP.getEfuseMac() >> 24) & 0xFFFF));
+  // Mot de passe tiré au hasard à chaque fois et visible seulement sur l'écran.
+  snprintf(vue.cle, sizeof vue.cle, "%lu", 10000000UL + esp_random() % 90000000UL);
+  vue.ok = WiFi.softAP(vue.reseau, vue.cle, 1, 0, 2);
+  char texte[80];
+  snprintf(texte, sizeof texte, "WIFI:T:WPA;S:%s;P:%s;;", vue.reseau, vue.cle);
+  esp_qrcode_config_t q = {garderQr, 6, ESP_QRCODE_ECC_LOW};
+  if (esp_qrcode_generate(&q, texte) != ESP_OK) vue.coteQr = 0;
+  afficher(dessinReglages, nullptr);
+  Serial.printf("Reglages : reseau %s, page http://192.168.4.1\n", vue.reseau);
+
+  // Toutes les adresses mènent à la page : le téléphone l'ouvre tout seul après la connexion.
+  DNSServer dns;
+  dns.start(53, "*", WiFi.softAPIP());
+  serveur.on("/", HTTP_GET, [] { envoyerPage(200, ""); });
+  serveur.on("/reglages", HTTP_POST, recevoirReglages);
+  serveur.on("/maj", HTTP_POST, [] {
+    if (installe) {
+      envoyerPage(200, "Programme installé ! Je redémarre.");
+      redemarrer();
+    }
+    afficher(dessinReglages, nullptr);
+    envoyerPage(400, String("Échec : ") + Update.errorString() + ". L'ancien programme est conservé.");
+  }, recevoirFichier);
+  serveur.onNotFound([] {
+    serveur.sendHeader("Location", "http://192.168.4.1/");
+    serveur.send(302, "text/plain", "");
+  });
+  serveur.begin();
+
+  const uint32_t debut = derniereActivite = millis();
+  bool valide = false, relache = false;
+  uint32_t dernierDoigt = debut, prochaineLecture = 0;
+  while (millis() - derniereActivite < DUREE_MAINTENANCE) {
+    dns.processNextRequest();
+    serveur.handleClient();
+    const uint32_t t = millis();
+    if (int32_t(t - prochaineLecture) >= 0) {
+      prochaineLecture = t + 30;
+      if (toucher()) {
+        if (relache) break;  // une nouvelle tape : quitter
+        dernierDoigt = t;
+      } else if (t - dernierDoigt > 800) {
+        relache = true;  // le doigt de l'appui long est bien parti
+      }
+    }
+    if (WiFi.softAPgetStationNum()) derniereActivite = t;
+    if (!valide && t - debut > 15000) validerProgramme(), valide = true;
     delay(2);
   }
   redemarrer();

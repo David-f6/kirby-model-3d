@@ -54,17 +54,24 @@ def visage(image, case):
 
 
 def compresser(p):
-    v = ((p[..., 0] >> 3) << 11 | (p[..., 1] >> 2) << 5 | p[..., 2] >> 3).ravel()
-    coupes = np.flatnonzero(np.diff(v)) + 1
-    debuts = np.concatenate([[0], coupes])
-    longueurs = np.diff(np.concatenate([debuts, [v.size]]))
-    mots = []
-    for n, c in zip(longueurs, v[debuts]):
-        while n > 0:
-            k = min(n, 65535)
-            mots += [int(k), int(c)]
-            n -= k
-    return mots
+    """Chaque ligne devient une suite de paires (longueur, couleur) ; les lignes identiques sont partagées."""
+    v = (p[..., 0] >> 3) << 11 | (p[..., 1] >> 2) << 5 | p[..., 2] >> 3
+    donnees, lignes, connues = [], [], {}
+    for ligne in v:
+        debuts = np.concatenate([[0], np.flatnonzero(np.diff(ligne)) + 1])
+        longueurs = np.diff(np.concatenate([debuts, [ligne.size]]))
+        paires = tuple(int(m) for n, c in zip(longueurs, ligne[debuts]) for m in (n, c))
+        if paires not in connues:
+            connues[paires] = len(donnees)
+            donnees += paires
+        lignes.append(connues[paires])
+    assert len(donnees) < 65536
+    return donnees, lignes
+
+
+def tableau(nom, mots):
+    return [f"static const uint16_t {nom}[] = {{"] + [
+        ",".join(map(str, mots[j:j + 24])) + "," for j in range(0, len(mots), 24)] + ["};"]
 
 
 def main():
@@ -74,12 +81,13 @@ def main():
     sortie += [f"  IMG_{n}," for n in NOMS] + ["  NB_IMAGES", "};", ""]
     total = 0
     for i, nom in enumerate(NOMS):
-        mots = compresser(visage(image, i))
-        total += len(mots) * 2
-        sortie.append(f"static const uint16_t DONNEES_{nom}[] = {{")
-        sortie += [",".join(map(str, mots[j:j + 24])) + "," for j in range(0, len(mots), 24)] + ["};"]
-    sortie.append("// Suites (longueur, couleur RGB565) couvrant exactement 466 x 466 pixels")
-    sortie.append("static const uint16_t *const IMAGES[NB_IMAGES] = {" + ", ".join(f"DONNEES_{n}" for n in NOMS) + "};")
+        donnees, lignes = compresser(visage(image, i))
+        total += (len(donnees) + len(lignes)) * 2
+        sortie += tableau(f"DONNEES_{nom}", donnees) + tableau(f"LIGNES_{nom}", lignes)
+    sortie += ["// Une ligne = paires (longueur, couleur RGB565) dont la somme fait 466",
+               "struct ImageRle { const uint16_t *donnees, *lignes; };",
+               "static const ImageRle IMAGES[NB_IMAGES] = {" +
+               ", ".join(f"{{DONNEES_{n}, LIGNES_{n}}}" for n in NOMS) + "};"]
     (ICI.parent / "KirbyCompanion" / "images.h").write_text("\n".join(sortie) + "\n", encoding="utf-8")
     print(f"{len(NOMS)} visages, {total // 1024} Ko en flash")
 
