@@ -2,10 +2,11 @@
 
 Un compagnon de bureau imprimé en 3D, dont le visage est un écran tactile rond piloté par un ESP32-S3.
 Il sourit, rit quand on le caresse, se fâche quand on l'embête et s'endort quand on l'oublie.
+Il donne aussi l'heure et la météo, aide à se concentrer et propose un petit jeu.
 
 ![Rendu 3D de la figurine montée](docs/images/00-figurine-montee.png)
 
-*Rendu 3D. Le visage affiché ici est provisoire : les vraies expressions sont plus bas.*
+*Rendu 3D. Le visage affiché ici est provisoire : les vrais écrans sont plus bas.*
 
 ## Sommaire
 
@@ -23,13 +24,17 @@ Il sourit, rit quand on le caresse, se fâche quand on l'embête et s'endort qua
 
 ## Présentation
 
-- **Un visage vivant :** 16 expressions sur un écran AMOLED de 466 × 466 pixels.
-- **Tactile :** la réaction change selon l'endroit touché, la caresse, l'appui long ou les tapes répétées.
-- **Des sons originaux :** 8 petits sons synthétisés en direct par la carte, sans fichier audio.
+- **Un visage vivant :** 16 expressions animées, qui clignent des yeux et suivent le doigt du regard.
+- **Sept écrans :** visage, horloge, météo, minuteur, messages, jeu et souvenirs.
+- **Sensible :** elle réagit au toucher, aux caresses, et quand on la secoue, la soulève ou la retourne.
+- **Personnelle :** prénom, anniversaire, messages et réveil se règlent depuis un téléphone, sans application.
+- **Des sons originaux :** 15 petits sons synthétisés en direct par la carte, sans fichier audio.
+- **Utile sans connexion :** le WiFi ne sert qu'à l'heure, à la météo et à ce qui dépend de la date.
 - **Compacte :** une boule de 80 mm, environ 107 × 86 × 80 mm avec les pieds et les bras.
-- **Facile à mettre à jour une fois fermée :** par USB, depuis un téléphone ou par le WiFi de la maison.
 
-![Les 16 expressions](docs/images/apercu-visages.png)
+![Les écrans de la figurine](docs/images/apercu-ecrans.png)
+
+*Aperçu dessiné sur PC, avec des données d'exemple.*
 
 | Dossier | Contenu |
 | --- | --- |
@@ -96,14 +101,15 @@ Si la carte n'est pas détectée, maintiens BOOT, branche l'USB, puis relâche B
 
 ### Vérifier la carte
 
-Ouvre le moniteur série à 115200 bauds. Le diagnostic doit afficher OK pour la PSRAM, le tactile et l'audio.
+Ouvre le moniteur série à 115200 bauds. Le diagnostic doit afficher OK pour l'écran, la PSRAM, le tactile, l'audio et l'accéléromètre.
 
 | Commande | Effet |
 | --- | --- |
 | `A` à `P` (majuscules) | Affiche un des 16 visages |
 | `s` | Joue tous les sons |
 | `d` | Affiche le diagnostic |
-| `m` | Ouvre le mode maintenance |
+| `p` | Passe à l'écran suivant |
+| `m` | Ouvre les réglages |
 
 La liste complète des tests à faire avant de fermer la figurine est dans le [LISEZMOI du programme](programme/LISEZMOI.md).
 
@@ -184,39 +190,77 @@ Essaie chaque pied sans colle. Vu de face, `foot_right` va à droite sur le teno
 ## Utilisation
 
 Branche la figurine sur un chargeur ou un port USB : elle doit démarrer seule et dire bonjour.
+Glisse le doigt à gauche ou à droite pour changer d'écran. Après 45 secondes sans contact, elle revient au visage,
+sauf pendant une partie ou quand le minuteur tourne à l'écran.
+
+### Le visage
 
 | Geste | Réaction |
 | --- | --- |
-| Rien | Elle sourit, avec une mimique de temps en temps |
+| Rien | Elle sourit et cligne des yeux, avec une mimique de temps en temps |
 | Toucher le centre | Elle est choquée |
 | Toucher le bord | Elle rit, fait un clin d'œil ou une tête folle, au hasard |
 | Caresser | Elle rit et ronronne |
 | Garder le doigt immobile 1 seconde | Elle gonfle les joues |
 | 5 tapes rapides | Elle se fâche, puis grimace à chaque nouvelle tape |
 | 5 tapes rapides de plus, tant qu'elle est fâchée | Elle est étourdie |
+| Glisser vers le haut ou le bas | Le volume monte ou baisse |
+| La secouer | Elle est étourdie |
+| La soulever | Elle est surprise |
+| La retourner | Elle grogne et grimace jusqu'à ce qu'on la redresse |
 | 70 secondes sans contact | Elle s'inquiète |
-| 2 minutes sans contact | Elle bâille, puis s'endort et baisse la lumière |
-| La toucher quand elle dort | Elle se réveille |
-| Garder le doigt immobile 8 secondes | Elle ouvre le mode maintenance |
+| 2 minutes sans contact | Elle bâille, puis s'endort, baisse la lumière et affiche l'heure |
+| Garder le doigt immobile 8 secondes | Elle ouvre les réglages |
+
+### Les autres écrans
+
+| Écran | Ce qu'il fait | Gestes |
+| --- | --- | --- |
+| Horloge | Heure, date, température et réveil | Glisser vers le haut ou le bas : luminosité |
+| Météo | Temps actuel, minimum et maximum du jour | |
+| Minuteur | 25 minutes de concentration, puis 5 minutes de pause | Tape : lancer ou arrêter. Glisser vers le haut ou le bas : durée |
+| Messages | Un mot gentil tiré au hasard | Tape : un autre message |
+| Pluie de bulles | 30 secondes pour éclater les bulles : verte +1, dorée +3, piquante -2 | Tape : jouer |
+| Nous | Nombre de câlins et jours passés ensemble | |
+
+### Ce qu'elle fait toute seule
+
+- Elle salue au premier contact de la matinée, de l'après-midi et de la soirée.
+- Elle affiche parfois un message, sans bruit. Un rappel de pause peut aussi être activé.
+- Le réveil sonne pendant une minute au plus. Un contact sur l'écran l'arrête.
+- De 23 h à 7 h, elle est silencieuse et tamisée. Seul le réveil peut sonner.
+- Elle souhaite l'anniversaire, et la neige tombe à partir du 15 décembre.
+
+L'heure, la météo, le réveil, le mode nuit, l'anniversaire et la neige ont besoin du WiFi. L'heure est perdue quand on débranche la figurine.
 
 ## Réglages et mises à jour
 
-### Mode maintenance, depuis un téléphone
+### Régler la figurine depuis un téléphone
 
-1. Garde le doigt immobile 8 secondes sur l'écran. Un anneau de points se remplit à partir de 3 secondes.
-2. Connecte le téléphone au réseau WiFi `Figurine-…` affiché à l'écran, avec le mot de passe affiché. Il change à chaque fois.
-3. Ouvre `http://192.168.4.1` dans le navigateur.
+1. Garde le doigt immobile 8 secondes sur l'écran. Un anneau se remplit à partir de 3 secondes.
+2. Scanne le QR code avec l'appareil photo du téléphone pour rejoindre le WiFi de la figurine. Son nom et sa clé sont aussi affichés ; la clé change à chaque fois.
+3. La page s'ouvre toute seule. Sinon, ouvre `http://192.168.4.1` dans le navigateur.
+4. Remplis ce que tu veux, puis touche « Enregistrer ». La figurine redémarre.
 
-La page permet de régler l'orientation de l'image, le volume et le WiFi de la maison, ou d'installer un nouveau programme.
-Pour quitter, enregistre les réglages, attends 5 minutes sans utiliser la page, ou débranche puis rebranche la figurine.
+| Partie | Réglages |
+| --- | --- |
+| WiFi | Réseau (2,4 GHz), mot de passe, ville pour la météo |
+| Toi | Prénom, anniversaire, messages |
+| Réveil et pauses | Heure et jours du réveil, durées du minuteur, rappel de pause |
+| Écran et son | Volume, luminosité, heures de nuit, neige, orientation de l'image |
+
+Pour quitter sans rien changer, touche l'écran. Sinon, elle redémarre seule après 10 minutes sans téléphone connecté.
+
+Ces réglages restent dans la carte : ils ne sont ni dans le code ni dans les fichiers `.bin`.
+La météo vient d'[Open-Meteo](https://open-meteo.com/), qui ne reçoit que la ville et ses coordonnées.
 
 ### Installer une nouvelle version
 
 | Méthode | Comment faire |
 | --- | --- |
-| Téléphone | Envoie [`mise-a-jour.bin`](programme/mise-a-jour.bin) depuis la page de maintenance |
+| Téléphone | Sur la page de réglages, ouvre « Installer un nouveau programme » et envoie [`mise-a-jour.bin`](programme/mise-a-jour.bin) |
 | USB | Téléverse depuis l'IDE Arduino, par la prise arrière |
-| WiFi de la maison | Saisis le WiFi et un mot de passe de mise à jour (8 caractères minimum) sur la page, puis choisis le port réseau `kirby-robot` dans l'IDE |
+| WiFi de la maison | Dans « Avancé », choisis un mot de passe de mise à jour (8 caractères minimum), puis sélectionne le port réseau `kirby-robot` dans l'IDE |
 
 Pour envoyer ton propre programme par téléphone : Croquis > Exporter les binaires compilés, puis prends
 `KirbyCompanion.ino.bin`, pas la version `merged`.
@@ -242,8 +286,10 @@ Recompile ensuite le programme.
 | Le capot ne se ferme pas | Un câble est coincé : rouvre et range-le dans l'espace libre sous la carte. |
 | Aucun son | Vérifie que la fiche est sur SPK et bien enfoncée. |
 | L'ordinateur ne voit pas la carte | Essaie sans la rallonge. Si cela marche, change de rallonge. |
-| Le visage n'est pas droit | Change l'orientation sur la page du mode maintenance. |
-| Les sons grésillent | Baisse le volume sur la page du mode maintenance. |
+| Le visage n'est pas droit | Change l'orientation sur la page de réglages. |
+| Les sons grésillent | Baisse le volume : glisse vers le bas sur le visage. |
+| Aucun son la nuit | C'est normal de 23 h à 7 h. Change les heures sur la page de réglages. |
+| Ni heure ni météo | Vérifie le WiFi (2,4 GHz seulement) et la ville sur la page de réglages. |
 | La figurine ne démarre qu'avec le bouton PWR | Règle-le avant de fermer : ce bouton ne sera plus accessible. |
 
 ## Fonctionnement du code
@@ -272,40 +318,48 @@ stateDiagram-v2
     Dort --> Content : contact
 ```
 
-*Schéma simplifié : les gestes comptent aussi pendant les réactions « content » et « surpris ».*
+*Schéma simplifié des humeurs, sans les mouvements. Les gestes comptent aussi pendant les réactions « content » et « surpris ».*
 
 | Fichier | Rôle |
 | --- | --- |
-| `KirbyCompanion.ino` | Démarrage, boucle principale, tactile, audio et moniteur série |
-| `comportement.cpp` | Gestes, humeurs et durées, sans dépendance au matériel |
-| `visage.cpp` | Dessin et animation des visages |
-| `images.h` | Les 16 visages compressés, générés par `convertir_planche.py` |
+| `KirbyCompanion.ino` | Démarrage, boucle principale, capteurs, audio et moniteur série |
+| `comportement.cpp` | Humeurs et réactions au toucher |
+| `compagnon.cpp` | Écrans, gestes, minuteur, réveil, messages et jeu |
+| `mouvement.cpp` | Détection des secousses, du soulèvement et du retournement |
+| `scene.cpp`, `toile.cpp` | Dessin des écrans, formes et textes |
+| `affichage.cpp` | Envoi des images à l'écran |
 | `sons.cpp` | Synthèse des sons |
-| `maintenance.cpp` | Réglages, page web et mises à jour |
-| `config.h` | Broches, délais, luminosité et volume |
+| `reseau.cpp` | Heure, météo et mise à jour par WiFi |
+| `maintenance.cpp`, `stockage.cpp` | Page de réglages et mémoire de la carte |
+| `images.h`, `polices.h` | Visages et police, générés par les scripts de `outils/` |
+| `config.h` | Broches et délais |
 
 Les principaux choix techniques :
 
-- **Pas de scintillement :** chaque image est composée en PSRAM, puis envoyée d'un bloc à l'écran.
-- **Images compactes :** les visages sont compressés en suites (longueur, couleur RGB565) dans la mémoire flash.
-- **Son indépendant de l'affichage :** il a sa propre tâche FreeRTOS, sur l'autre cœur du processeur.
+- **Affichage par bandes :** l'image est calculée par bandes de 16 lignes, et seules celles qui ont changé sont envoyées.
+  La figurine est ainsi passée de 13 à environ 47 images par seconde.
+- **Travail réparti sur les deux cœurs :** l'envoi à l'écran, le son et la météo ont chacun leur tâche FreeRTOS.
+- **Logique séparée du matériel :** les humeurs, les écrans, le jeu et les mouvements se testent sur PC.
+- **Mémoire flash ménagée :** les réglages et les câlins sont enregistrés par lots.
 - **Retour en arrière :** si un programme reçu par WiFi plante dans ses 15 premières secondes, la carte doit reprendre l'ancien.
-  Après trois plantages de suite, elle ouvre le mode maintenance.
-- **Pas de mot de passe dans le code :** le WiFi se saisit sur la page et reste dans la mémoire de la carte.
+  Après trois plantages de suite, elle ouvre la page de réglages.
+- **Fuseau horaire :** l'heure est celle de Paris. Pour en changer, modifie `reseau.cpp`.
 
 ## État du projet
 
 Au 24 décembre 2026 :
 
 - [x] Modèle 3D de 80 mm terminé
-- [x] Programme installé sur la vraie carte : PSRAM, tactile et audio OK, environ 13 images par seconde
+- [x] Version 2 installée sur la vraie carte : écran, tactile, audio et accéléromètre OK, 45 à 49 images par seconde
+- [ ] Accélération de l'écran du minuteur : dans ce dépôt, testée dans un émulateur mais pas encore sur la carte
+- [ ] Réglages au téléphone, WiFi, météo et sensibilité aux mouvements à essayer sur la vraie carte
 - [ ] Pièces imprimées et figurine montée : le montage n'a été vérifié que sur le modèle 3D
-- [ ] Nouvelle version du programme, plus fluide et plus complète, en cours de test
 
 ## Licences et droits
 
 Ce projet utilise [GFX Library for Arduino](https://github.com/moononournation/Arduino_GFX) (BSD),
-[SensorLib](https://github.com/lewisxhe/SensorsLib) (MIT) et le pilote `es8311` d'Espressif (Apache 2.0).
+[SensorLib](https://github.com/lewisxhe/SensorsLib) (MIT), le pilote `es8311` d'Espressif (Apache 2.0),
+la police [Fredoka](programme/outils/OFL.txt) (SIL OFL 1.1) et les données météo d'[Open-Meteo](https://open-meteo.com/) (CC BY 4.0).
 Les détails sont dans [LICENCES.md](LICENCES.md).
 
 Kirby appartient à Nintendo et HAL Laboratory. Projet personnel de fan, sans lien avec eux.

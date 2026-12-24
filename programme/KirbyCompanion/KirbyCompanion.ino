@@ -1,6 +1,6 @@
 /**
  * PROJECT KIRBY - DESKTOP COMPANION
- * Carte : Waveshare ESP32-S3-Touch-AMOLED-1.75 (466x466, CO5300, CST9217, ES8311)
+ * Carte : Waveshare ESP32-S3-Touch-AMOLED-1.75 (466x466, CO5300, CST9217, ES8311, QMI8658)
  *
  * IDE Arduino, noyau esp32 3.3.10, réglages du menu Outils :
  *   Carte ESP32S3 Dev Module | USB CDC On Boot : Enabled | USB Mode : Hardware CDC and JTAG
@@ -8,32 +8,36 @@
  *
  * NE PAS utiliser les GPIO 19/20, ni TinyUSB, ni la veille profonde : c'est ce qui garde
  * l'USB utilisable pour reprogrammer la figurine sans appuyer sur BOOT.
+ *
+ * Où modifier quoi : comportement.cpp (humeurs), compagnon.cpp (écrans et gestes), scene.cpp (dessins),
+ * sons.cpp (sons), maintenance.cpp (page de réglages), reseau.cpp (heure et météo).
  */
 #include <Arduino.h>
-#include <Arduino_GFX_Library.h>
 #include <ESP_I2S.h>
+#include <SensorQMI8658.hpp>
 #include <TouchDrvCSTXXX.hpp>
 #include <Wire.h>
 
-#include "comportement.h"
+#include "affichage.h"
+#include "compagnon.h"
 #include "config.h"
 #include "es8311.h"
 #include "maintenance.h"
-#include "reglages.h"
-#include "visage.h"
-
-static Arduino_DataBus *bus = new Arduino_ESP32QSPI(LCD_CS, LCD_SCLK, LCD_D0, LCD_D1, LCD_D2, LCD_D3);
-static Arduino_CO5300 *ecran = new Arduino_CO5300(bus, LCD_RST, 0, TAILLE, TAILLE, LCD_DECALAGE_X, 0, 0, 0);
-// Tout est dessiné dans cette image en PSRAM, puis envoyé d'un coup : pas de scintillement.
-static Arduino_Canvas *image = new Arduino_Canvas(TAILLE, TAILLE, ecran);
-static Arduino_GFX *toile = image;
+#include "mouvement.h"
+#include "reseau.h"
+#include "scene.h"
+#include "stockage.h"
 
 static TouchDrvCST92xx tactile;
+static SensorQMI8658 imu;
 static I2SClass i2s;
+static es8311_handle_t codec = nullptr;
 static QueueHandle_t fileSons;
-static Reglages reglages;
-static Comportement cerveau;
-static bool tactileOk = false, audioOk = false;
+static Compagnon moi;
+static Acces acces;
+static DetecteurMouvement detecteur;
+static bool ecranOk = false, tactileOk = false, audioOk = false, imuOk = false;
+static float imagesParSeconde = 0, calculMs = 0;
 
 // Compte les plantages rapprochés ; survit à un redémarrage, pas à un débranchement.
 RTC_NOINIT_ATTR static uint32_t marque, plantages;
@@ -47,7 +51,7 @@ static bool demarrerAudio() {
   i2s.setPins(I2S_BCLK, I2S_WS, I2S_DOUT, I2S_DIN, I2S_MCLK);
   if (!i2s.begin(I2S_MODE_STD, FREQ_AUDIO, I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_STEREO, I2S_STD_SLOT_BOTH))
     return false;
-  es8311_handle_t codec = es8311_create(0, ES8311_ADDRESS_0);
+  codec = es8311_create(0, ES8311_ADDRESS_0);
   const es8311_clock_config_t horloge = {
       .mclk_inverted = false,
       .sclk_inverted = false,
@@ -56,7 +60,7 @@ static bool demarrerAudio() {
       .sample_frequency = FREQ_AUDIO,
   };
   return codec && es8311_init(codec, &horloge, ES8311_RESOLUTION_16, ES8311_RESOLUTION_16) == ESP_OK &&
-         es8311_voice_volume_set(codec, reglages.volume, nullptr) == ESP_OK;
+         es8311_voice_volume_set(codec, moi.config.volume, nullptr) == ESP_OK;
 }
 
 static void tacheAudio(void *) {
@@ -82,7 +86,7 @@ static void jouer(Son s) {
   if (audioOk && s != SON_AUCUN) xQueueOverwrite(fileSons, &s);
 }
 
-// ---------- Tactile ----------
+// ---------- Tactile et accéléromètre ----------
 
 static bool demarrerTactile() {
   pinMode(TP_RST, OUTPUT);
@@ -100,9 +104,9 @@ static bool demarrerTactile() {
 static bool lireTactile(int &x, int &y) {
   int16_t xs[10] = {}, ys[10] = {};
   if (!tactileOk || !tactile.getPoint(xs, ys, 1)) return false;
-  // Même rotation que l'image : plus rien à recalibrer à la main.
+  // Même rotation que l'image : rien à recalibrer.
   const int m = TAILLE - 1, px = constrain(xs[0], 0, m), py = constrain(ys[0], 0, m);
-  switch (reglages.rotation) {
+  switch (moi.config.rotation) {
     case 1:  x = py;     y = m - px; break;
     case 2:  x = m - px; y = m - py; break;
     case 3:  x = m - py; y = px;     break;
@@ -111,22 +115,46 @@ static bool lireTactile(int &x, int &y) {
   return true;
 }
 
+static bool doigtPose() {
+  int x, y;
+  return lireTactile(x, y);
+}
+
+static bool demarrerImu() {
+  if (!imu.begin(Wire, IMU_ADRESSE, I2C_SDA, I2C_SCL)) return false;
+  imu.configAccelerometer(SensorQMI8658::ACC_RANGE_4G, SensorQMI8658::ACC_ODR_125Hz, SensorQMI8658::LPF_MODE_0);
+  return imu.enableAccelerometer();
+}
+
 // ---------- Tests par le moniteur série ----------
 
 static void diagnostic() {
-  Serial.println("\n--- Figurine ---");
-  Serial.printf("PSRAM : %u Ko libres %s\n", ESP.getFreePsram() / 1024, psramFound() ? "OK" : "ABSENTE");
-  Serial.printf("Tactile : %s\nAudio : %s\n", tactileOk ? "OK" : "ECHEC", audioOk ? "OK" : "ECHEC");
-  Serial.println("A-P (majuscules) : les 16 visages | s : tous les sons | m : maintenance | d : diagnostic");
+  const auto ok = [](bool b) { return b ? "OK" : "ECHEC"; };
+  float x = 0, y = 0, z = 0;
+  if (imuOk) imu.getAccelerometer(x, y, z);
+  Serial.println("\n--- Figurine v2 ---");
+  Serial.printf("Ecran : %s\nPSRAM : %s\nTactile : %s\nAudio : %s\n", ok(ecranOk), ok(psramFound()), ok(tactileOk), ok(audioOk));
+  Serial.printf("Accelerometre : %s (%.2f %.2f %.2f)\n", ok(imuOk), x, y, z);
+  Serial.printf("WiFi : %s | Heure : %s | Meteo : %s\n", acces.ssid.isEmpty() ? "non regle" : wifiConnecte() ? "connecte" : "non connecte",
+                lireHeure().valide ? "OK" : "-", lireMeteo().valide ? "OK" : "-");
+  Serial.printf("%.1f images/s, calcul %.1f ms/image, %lu bandes envoyees\n", imagesParSeconde, calculMs, (unsigned long)bandesEnvoyees());
+  Serial.printf("RAM interne libre : %u Ko (minimum %u Ko)\n", heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024,
+                heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL) / 1024);
+  Serial.println("A-P : visages | s : sons | p : ecran suivant | m : reglages | d : diagnostic");
 }
 
 static void lireSerie(uint32_t t) {
   static int sonSuivant = 0;
   static uint32_t prochainSon = 0;
   const int c = Serial.available() ? Serial.read() : -1;
-  if (c >= 'A' && c < 'A' + NB_IMAGES) cerveau.forcer(STATE_HAPPY, Image(c - 'A'), 5000, t);
+  if (c >= 'A' && c < 'A' + NB_IMAGES) {
+    moi.changerPage(PAGE_VISAGE);
+    moi.cerveau.reveiller(t);
+    moi.cerveau.forcer(STATE_HAPPY, Image(c - 'A'), 5000, t);
+  }
   if (c == 'd') diagnostic();
-  if (c == 'm') modeMaintenance(reglages, toile);
+  if (c == 'p') moi.changerPage(Page((moi.page + 1) % NB_PAGES));
+  if (c == 'm') modeReglages(moi, acces, doigtPose);
   if (c == 's') sonSuivant = 1, prochainSon = t;
   if (sonSuivant && (int32_t)(t - prochainSon) >= 0) {
     jouer(Son(sonSuivant));
@@ -136,6 +164,8 @@ static void lireSerie(uint32_t t) {
 }
 
 // ---------- Programme principal ----------
+
+static void dessin(Toile &g, const void *p) { dessinerScene(g, *(const Compagnon *)p); }
 
 void setup() {
   Serial.begin(115200);
@@ -150,50 +180,86 @@ void setup() {
   const bool plante = cause == ESP_RST_PANIC || cause == ESP_RST_INT_WDT || cause == ESP_RST_TASK_WDT;
   plantages = plante ? plantages + 1 : 0;
 
-  reglages.charger();
+  chargerTout(moi.config, moi.souvenirs, acces);
   Wire.begin(I2C_SDA, I2C_SCL);
-
-  if (!image->begin()) {
-    Serial.println("Image en PSRAM impossible : dessin direct (verifier le reglage OPI PSRAM).");
-    toile = ecran;
-  }
-  toile->setRotation(reglages.rotation);
-  ecran->setBrightness(LUMINOSITE);
-
-  if (plantages >= 3) {  // le programme plante en boucle : on garde seulement de quoi le remplacer
-    plantages = 0;
-    modeMaintenance(reglages, toile);
-  }
-
+  ecranOk = demarrerAffichage(moi.config.rotation);
+  if (!ecranOk) Serial.println("Ecran : echec");
   tactileOk = demarrerTactile();
+
+  if (plantages >= 3 && ecranOk) {  // plantage en boucle : on garde seulement de quoi remplacer le programme
+    plantages = 0;
+    modeReglages(moi, acces, doigtPose);
+  }
+
   audioOk = demarrerAudio();
+  imuOk = demarrerImu();
+  Wire.setClock(400000);  // après l'audio, qui se règle à 100 kHz
   fileSons = xQueueCreate(1, sizeof(Son));
   if (audioOk) xTaskCreatePinnedToCore(tacheAudio, "audio", 4096, nullptr, 3, nullptr, 0);
-  demarrerWifi(reglages, toile);
+  demarrerReseau(acces, moi.config);
 
-  cerveau.demarrer(millis(), esp_random());
-  jouer(cerveau.son);
+  moi.demarrer(millis(), esp_random());
+  reglerLuminosite(moi.config.luminosite);
+  jouer(moi.son);
   diagnostic();
 }
 
 void loop() {
   const uint32_t t = millis();
 
-  int x = 0, y = 0;
-  const bool touche = lireTactile(x, y);
-  cerveau.maj(t, touche, x, y);
-  jouer(cerveau.son);
-  if (cerveau.maintenance) modeMaintenance(reglages, toile);
+  Entree e;
+  e.t = t;
+  e.touche = lireTactile(e.x, e.y);
+  float ax, ay, az;
+  if (imuOk && imu.getAccelerometer(ax, ay, az)) e.mouvement = detecteur.maj(t, ax, ay, az);
+  static Heure heure;
+  static Meteo meteo;
+  static uint32_t prochaineHeure = 0;
+  if ((int32_t)(t - prochaineHeure) >= 0) {
+    prochaineHeure = t + 200;
+    heure = lireHeure();
+    meteo = lireMeteo();
+  }
+  e.heure = heure;
+  e.meteo = meteo;
 
-  static uint8_t luminosite = LUMINOSITE;
-  const uint8_t voulue = cerveau.etat == STATE_SLEEP ? LUMINOSITE_SOMMEIL : LUMINOSITE;
-  if (voulue != luminosite) ecran->setBrightness(luminosite = voulue);
+  moi.maj(e);
+  jouer(moi.son);
+  if (moi.maintenance) modeReglages(moi, acces, doigtPose);
 
-  dessinerVisage(toile, cerveau.etat, cerveau.image, t, cerveau.progression);
-  toile->flush();
+  static int luminosite = -1;
+  if (moi.luminosite != luminosite) reglerLuminosite(luminosite = moi.luminosite);
+  if (moi.volumeChange && audioOk) {
+    Wire.setClock(100000);
+    es8311_voice_volume_set(codec, moi.config.volume, nullptr);
+    Wire.setClock(400000);
+  }
+
+  // Écritures en flash groupées pour ne pas l'user
+  static uint32_t configA = 0, souvenirsA = 0, calinsEcrits = moi.souvenirs.calins;
+  if (moi.sauverConfig) configA = t + 3000;
+  if (configA && (int32_t)(t - configA) >= 0) enregistrerConfig(moi.config), configA = 0;
+  if (moi.sauverSouvenirs || (moi.souvenirs.calins != calinsEcrits && t - souvenirsA > 600000)) {
+    enregistrerSouvenirs(moi.souvenirs);
+    calinsEcrits = moi.souvenirs.calins;
+    souvenirsA = t;
+  }
+
+  // Après un changement de WiFi, dire si ça marche
+  if (acces.aVerifier && (wifiConnecte() || t > 30000)) {
+    if (wifiConnecte()) moi.annoncer("WiFi connecté !", 5000, SON_GAGNE, IMG_ECLAT);
+    else moi.annoncer("Je n'arrive pas à rejoindre le WiFi. Vérifie le mot de passe.", 12000, SON_RATE, IMG_INQUIET);
+    jouer(moi.son);
+    acces.aVerifier = false;
+    enregistrerAcces(acces);
+  }
+
+  const uint32_t debut = micros();
+  if (ecranOk) afficher(dessin, &moi);
+  calculMs += .05f * ((micros() - debut) / 1000.0f - calculMs);
 
   lireSerie(t);
-  gererWifi();
+  gererReseau();
 
   static bool valide = false;
   if (!valide && t > 15000) {
@@ -204,10 +270,11 @@ void loop() {
 
   static uint32_t images = 0, depuis = 0;
   ++images;
-  if (t - depuis >= 10000) {
-    Serial.printf("%.1f images/s\n", images * 1000.0f / (t - depuis));
+  if (t - depuis >= 5000) {
+    imagesParSeconde = images * 1000.0f / (t - depuis);
     images = 0;
     depuis = t;
   }
-  delay(2);
+  const uint32_t duree = millis() - t;
+  delay(duree < PERIODE_IMAGE ? PERIODE_IMAGE - duree : 1);
 }
