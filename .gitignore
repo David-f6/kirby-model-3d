@@ -1,0 +1,12 @@
+# Compilation Arduino
+build/
+*.elf
+*.map
+
+# Python
+__pycache__/
+.venv/
+
+# Réglages et identifiants personnels
+.env
+secrets.h
