@@ -118,6 +118,7 @@ static void envoyerPage(int code, const String &message) {
   h += nombre("Luminosité (30 à 255)", "lum", c.luminosite, 30, 255);
   h += nombre("Nuit silencieuse et tamisée : début (heure)", "nd", c.nuitDebut, 0, 23);
   h += nombre("Fin (heure, identique au début : pas de nuit)", "nf", c.nuitFin, 0, 23);
+  h += coche("Suivre cet horaire (sinon, seulement le bouton de l'écran Nuit)", "na", c.nuitAuto);
   h += coche("Neige en décembre", "saisons", c.saisons);
   h += coche("Réagir au souffle (le micro mesure seulement le volume, rien n'est enregistré)", "micro", c.micro);
   h += coche("Régler le souffle : elle demandera de souffler", "souffle", c.souffleVolume == 1);
@@ -196,6 +197,7 @@ static void recevoirReglages() {
   c.luminosite = entier("lum", 30, 255, c.luminosite);
   c.nuitDebut = entier("nd", 0, 23, c.nuitDebut);
   c.nuitFin = entier("nf", 0, 23, c.nuitFin);
+  c.nuitAuto = serveur.hasArg("na");
   c.rotation = entier("rot", 0, 3, c.rotation);
   enregistrerConfig(c);
   enregistrerAcces(*acces);

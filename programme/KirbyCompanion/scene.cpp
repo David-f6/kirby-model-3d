@@ -27,6 +27,11 @@ static void coeur(Toile &g, float x, float y, float s, uint16_t c) {
   }
 }
 
+static void lune(Toile &g, float x, float y, float r, uint16_t c, uint16_t fond) {
+  g.disque(x, y, r, c);
+  g.disque(x + r * .45f, y - r * .28f, r * .84f, fond);
+}
+
 static void points(Toile &g, const Compagnon &c) {
   int n = 0, k = 0;
   for (int i = 0; i < NB_PAGES; ++i) n += c.pageVisible(i);
@@ -195,6 +200,10 @@ static void visage(Toile &g, const Compagnon &c) {
     g.rectangle(C + 6, 344, 144, 52, 26, CORAIL);
     g.texte(C - 78, 352, c.question->a, PETITE, FOND);
     g.texte(C + 78, 352, c.question->b, PETITE, FOND);
+  }
+  if (c.nuit && !c.alerte[0]) {  // rappel : les sons sont coupés
+    g.disque(C, 34, 17, FOND);
+    lune(g, C - 1, 35, 10, OR, FOND);
   }
   if (c.alerte[0]) {
     g.rectangle(C - 153, 328, 306, 82, 32, BLANC);
@@ -703,6 +712,29 @@ static void nous(Toile &g, const Compagnon &c) {
   }
 }
 
+// ---------- Mode nuit ----------
+
+static void nuit(Toile &g, const Compagnon &c) {
+  const uint16_t ciel = rgb(38, 44, 96), bouton = c.nuit ? ciel : SOMBRE;
+  g.fond(FOND);
+  g.texte(C, 38, "Mode nuit", MOYENNE, c.nuit ? OR : ROSE);
+  g.disque(C, 190, 88, c.nuit ? OR : GRIS);
+  g.disque(C, 190, 82, bouton);
+  lune(g, C - 4, 192, 44, c.nuit ? OR : GRIS, bouton);
+  if (c.nuit) {
+    static const int ETOILES[][3] = {{44, -34, 5}, {24, 6, 4}, {52, 14, 3}, {-48, -44, 4}, {-54, 38, 3}};
+    for (const auto &e : ETOILES) g.disque(C + e[0], 190 + e[1], e[2] * (.8f + .2f * sinf(c.t / 700.0f + e[0])), CREME);
+  }
+  g.texte(C, 284, c.nuit ? "Activé : je me tais" : "Désactivé", PETITE, CREME);
+  const Config &r = c.config;
+  char s[40];
+  if (r.nuitDebut == r.nuitFin) snprintf(s, sizeof s, "Auto : jamais");
+  else snprintf(s, sizeof s, "Auto : %d h à %d h", r.nuitDebut, r.nuitFin);
+  g.texte(C - 32, 340, s, PETITE, r.nuitAuto ? CREME : GRIS);
+  g.rectangle(C + 90, 340, 56, 30, 15, r.nuitAuto ? MENTHE : SOMBRE);
+  g.disque(C + (r.nuitAuto ? 131 : 105), 355, 11, BLANC);
+}
+
 // ---------- Ensemble ----------
 
 void dessinerScene(Toile &g, const Compagnon &c) {
@@ -716,6 +748,7 @@ void dessinerScene(Toile &g, const Compagnon &c) {
       case PAGE_MESSAGE:  messages(g, c); break;
       case PAGE_JEU:      jeux(g, c); break;
       case PAGE_SPOTIFY:  spotify(g, c); break;
+      case PAGE_NUIT:     nuit(g, c); break;
       default:            nous(g, c);
     }
     if (c.page != PAGE_JEU || c.jeux.act == ACT_MENU) points(g, c);
