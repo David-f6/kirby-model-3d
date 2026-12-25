@@ -98,7 +98,7 @@ de suite, elle doit ouvrir la page de réglages. Un programme qui démarre mais 
 ## Tests à faire AVANT de fermer la figurine
 
 Moniteur série à 115200 bauds. Commandes : `A` à `P` (majuscules) pour les 16 visages, `s` tous les sons, `p` écran suivant, `j` jeu suivant, `k` lancer (boule, dés),
-`q` question, `c` régler le souffle, `v` mesures du micro pendant 20 s, `m` réglages, `d` diagnostic (dont le signal WiFi, le nombre de coupures et la raison de la dernière).
+`q` question, `t` couper ou remettre les économies (pour comparer la température), `c` régler le souffle, `v` mesures du micro pendant 20 s, `m` réglages, `d` diagnostic (dont le signal WiFi, le nombre de coupures et la raison de la dernière).
 
 - [ ] Le diagnostic affiche OK pour l'écran, la PSRAM, le tactile, l'audio, le micro et l'accéléromètre.
 - [ ] **Programmer deux fois de suite à travers la rallonge USB-C, sans toucher BOOT.** Certaines rallonges ne transportent que
@@ -121,6 +121,9 @@ Moniteur série à 115200 bauds. Commandes : `A` à `P` (majuscules) pour les 16
 - Même jour, derniers tests : deux programmations de suite sans BOOT, tous les écrans et jeux sans plantage, Spotify relié.
   Le WiFi décrochait et les réglages se fermaient seuls : la radio reste maintenant éveillée, la connexion est relancée
   après 20 s, et il faut un appui franc pour quitter les réglages. Mise à jour envoyée par la page web, sans câble.
+- Version suivante, contre la chaleur : cadence, vitesse du processeur et luminosité réduites quand personne ne la touche, radio WiFi
+  en veille entre deux messages, et refroidissement automatique au-dessus de 70 °C dans la puce (seuils dans `config.h`).
+  Installée le 26 décembre 2026 : puce à 41,6 °C au repos avec les économies, 54,4 °C sans (coque ouverte). À remesurer coque fermée.
 - Reste à vérifier : la rallonge USB-C transmet-elle les données ?
 
 Police Fredoka : licence SIL OFL 1.1 (`outils/OFL.txt`). Réglage du micro repris du pilote `es7210` d'Espressif, licence Apache 2.0. Pilote `es8311` : Espressif, licence Apache 2.0, repris du dépôt Waveshare.
