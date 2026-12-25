@@ -28,12 +28,16 @@ et Spotify s'il est activé dans les réglages.
 | Geste sur le visage | Réaction |
 | --- | --- |
 | Toucher le centre / le bord | Choc / un rire au hasard |
-| Caresser | Rire et ronronnement |
+| Caresser | Rire, ronronnement et petits cœurs. Fâchée, elle se laisse consoler. Une caresse de 9 secondes l'endort |
+| Frotter vite, en grand | Son visage ondule, puis elle gonfle les joues et te souffle dessus |
+| Chatouiller (petits va-et-vient rapides) | Elle rit et se tortille |
+| Pincer une joue et tirer lentement | La joue s'étire, puis rebondit quand tu la lâches |
+| Garder le doigt sur ses yeux | Elle ferme les yeux ; « coucou » quand tu l'enlèves |
+| Tourner autour du visage, un peu plus d'un tour | Étourdie |
 | 5 tapes rapides, puis 5 de plus | Fâché, puis étourdi |
 | Glisser vers le haut ou le bas | Volume (luminosité sur l'horloge) |
 | Secouer, soulever, retourner | Étourdi, surpris, grimace |
 | 2 minutes sans contact | Bâille puis s'endort en affichant l'heure |
-| Souffler sur elle | Plisse les yeux ; après un long souffle, elle souffle à son tour |
 | Toucher la bulle où elle pense à un plat | Ouvre le repas (elle a faim) |
 | Doigt immobile 8 secondes | Réglages |
 
@@ -46,7 +50,6 @@ et Spotify s'il est activé dans les réglages.
 - **Dés** : secoue ou touche pour lancer. Glisse vers le haut pour passer à deux dés.
 - **Musique** : joue avec les ronds. Après quatre notes et un silence, elle rejoue ta mélodie.
 - **Petites questions** : de temps en temps, elle en pose une, avec deux réponses à toucher. Elle n'en pose pas la nuit ni pendant le minuteur.
-- **Anniversaire** : un gâteau apparaît. Il faut souffler les bougies.
 - Dans une activité, la flèche en bas ou un glissement sur le côté ramène au menu.
 - **Nous** : compte les câlins et les jours passés ensemble.
 - **Sans WiFi** : visages, sons, souffle, mouvements, minuteur, messages, repas et jeux fonctionnent. L'heure, la météo, le réveil, la nuit,
@@ -58,7 +61,7 @@ et Spotify s'il est activé dans les réglages.
 2. La page s'ouvre toute seule. Sinon, ouvre `http://192.168.4.1`.
 3. Choisis ton WiFi dans la liste (2,4 GHz seulement), son mot de passe, le prénom, la ville, les messages, le réveil, puis enregistre.
 
-Une tape sur l'écran quitte les réglages sans rien changer. La météo vient d'open-meteo.com, qui ne reçoit que la ville et ses coordonnées.
+Un appui d'une seconde sur l'écran quitte les réglages sans rien changer. La météo vient d'open-meteo.com, qui ne reçoit que la ville et ses coordonnées.
 Les réglages restent dans la carte. Ils ne sont ni dans le code ni dans les fichiers `.bin`.
 
 ## Spotify
@@ -75,7 +78,10 @@ Spotify demande de renouveler l'autorisation tous les 180 jours. Le mot de passe
 ## Micro
 
 Il sert seulement à mesurer le volume pour reconnaître un souffle. Rien n'est enregistré ni envoyé, et il se désactive dans les réglages.
-Si elle réagit mal, ajuste `SOUFFLE_MINI` et `SOUFFLE_GRAVE` dans `config.h` avec les mesures de la commande `v`.
+Le souffle est un bonus. Pour le régler, coche « Régler le souffle » dans les réglages : au démarrage suivant, touche « Allez ! »,
+attends en silence, puis souffle longtemps quand elle le demande.
+Les deux micros sont au dos de la carte, de chaque côté de la prise USB-C : c'est là qu'elle sent le mieux le souffle.
+Fais-le une fois la figurine fermée, car la coque étouffe le micro.
 
 ## Reprogrammer une fois la figurine fermée
 
@@ -92,7 +98,7 @@ de suite, elle doit ouvrir la page de réglages. Un programme qui démarre mais 
 ## Tests à faire AVANT de fermer la figurine
 
 Moniteur série à 115200 bauds. Commandes : `A` à `P` (majuscules) pour les 16 visages, `s` tous les sons, `p` écran suivant, `j` jeu suivant, `k` lancer (boule, dés),
-`q` question, `v` mesures du micro pendant 20 s, `m` réglages, `d` diagnostic.
+`q` question, `c` régler le souffle, `v` mesures du micro pendant 20 s, `m` réglages, `d` diagnostic (dont le signal WiFi, le nombre de coupures et la raison de la dernière).
 
 - [ ] Le diagnostic affiche OK pour l'écran, la PSRAM, le tactile, l'audio, le micro et l'accéléromètre.
 - [ ] **Programmer deux fois de suite à travers la rallonge USB-C, sans toucher BOOT.** Certaines rallonges ne transportent que
@@ -111,6 +117,10 @@ Moniteur série à 115200 bauds. Commandes : `A` à `P` (majuscules) pour les 16
 - Installé sur la vraie carte le 24 décembre 2026 : diagnostic OK, 45 à 49 images/s.
 - 25 décembre 2026 : réglages corrigés, puis repas, souffle, questions, sept activités et Spotify ajoutés.
 - Même jour : redémarrage en boucle sur le visage corrigé (la tâche qui parle à l'écran ne laissait aucun repos au cœur 0).
-- Restent à essayer sur la carte : souffle, boule et dés en secouant, liaison Spotify.
+- Même jour : gestes du doigt et affichage plus fluide installés, 7 minutes sans plantage, 30 à 37 images/s sur le visage.
+- Même jour, derniers tests : deux programmations de suite sans BOOT, tous les écrans et jeux sans plantage, Spotify relié.
+  Le WiFi décrochait et les réglages se fermaient seuls : la radio reste maintenant éveillée, la connexion est relancée
+  après 20 s, et il faut un appui franc pour quitter les réglages. Mise à jour envoyée par la page web, sans câble.
+- Reste à vérifier : la rallonge USB-C transmet-elle les données ?
 
 Police Fredoka : licence SIL OFL 1.1 (`outils/OFL.txt`). Réglage du micro repris du pilote `es7210` d'Espressif, licence Apache 2.0. Pilote `es8311` : Espressif, licence Apache 2.0, repris du dépôt Waveshare.

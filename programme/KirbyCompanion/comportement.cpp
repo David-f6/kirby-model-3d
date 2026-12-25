@@ -104,6 +104,7 @@ void Comportement::maj(uint32_t t, bool touche, int x, int y, bool reactions) {
       x0 = xp = x;
       y0 = yp = y;
       chemin = 0;
+      berce = false;
     } else {
       chemin += hypotf(x - xp, y - yp);
       xp = x;
@@ -128,8 +129,14 @@ void Comportement::maj(uint32_t t, bool touche, int x, int y, bool reactions) {
     if (duree > APPUI_ANNEAU)
       progression = fminf(1, (duree - APPUI_ANNEAU) / float(APPUI_MAINTENANCE - APPUI_ANNEAU));
     if (duree >= APPUI_MAINTENANCE && !maintenanceDemandee) maintenance = maintenanceDemandee = true;
-  } else if (reactions && presse && chemin > 250 && t - debutAppui > 600) {  // caresse
-    if (!puni) forcer(STATE_HAPPY, IMG_RIRE, 1200, t);
+  } else if (reactions && presse && chemin > 250 && t - debutAppui > 600 && !berce) {  // caresse
+    if (etat == STATE_ANGRY && t - debutAppui > 1500) {  // elle se laisse consoler
+      forcer(STATE_HAPPY, IMG_CLIN, 1500, t);
+      nbTapes = 0;
+    } else if (!puni && t - debutAppui > CARESSE_DODO) {  // bercée
+      forcer(STATE_YAWN, IMG_BAILLEMENT, DUREE_BAILLEMENT, t);
+      berce = true;
+    } else if (!puni) forcer(STATE_HAPPY, IMG_RIRE, 1200, t);
     if (etat == STATE_HAPPY && t - dernierRonron > 1300) {
       dernierRonron = t;
       calin = true;

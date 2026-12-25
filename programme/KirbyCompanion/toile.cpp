@@ -140,8 +140,20 @@ void Toile::image(Image i, const Transformation &t) {
   const bool cligne = t.yeux < .99f && z.x1 > 0;
   fond(couleurFond);
 
+  const bool tire = t.tireX != 0 || t.tireY != 0;
+  constexpr float RAYON = 100;
   for (int y = y0; y < y0 + h; ++y) {
-    const int source = lroundf(c + (y - t.dy - c) / t.echelleY);
+    float poids = 0;  // 1 à la hauteur du point tiré, 0 loin de lui
+    if (tire) {
+      const float n = (y - t.tireCy - t.tireY) / RAYON;
+      poids = expf(-n * n);
+    }
+    const float decale = t.tireX * poids;
+    const auto tirer = [&](int x) {  // les bouts d'un trait glissent d'autant plus qu'ils sont près du point
+      const float n = (x - t.tireCx) / RAYON;
+      return x + int(lroundf(decale * expf(-n * n)));
+    };
+    const int source = lroundf(c + (y - t.dy - .6f * t.tireY * poids - c) / t.echelleY);
     if (source < 0 || source >= l) continue;
     const int dx = lroundf(t.dx + (t.vague != 0 ? t.vague * sinf(y * .035f + t.phase) : 0));
     const bool dansYeux = cligne && source >= z.y0 && source < z.y1;
@@ -151,7 +163,8 @@ void Toile::image(Image i, const Transformation &t) {
       if (q[1] == couleurFond) continue;
       const int a = x, b = x + q[0];
       if (!dansYeux) {
-        segment(a + dx, b + dx, y, q[1]);
+        if (fabsf(decale) > .5f) segment(tirer(a) + dx, tirer(b) + dx, y, q[1]);
+        else segment(a + dx, b + dx, y, q[1]);
       } else {  // autour des yeux seulement
         if (a < z.x0) segment(a + dx, (b < z.x0 ? b : z.x0) + dx, y, q[1]);
         if (b > z.x1) segment((a > z.x1 ? a : z.x1) + dx, b + dx, y, q[1]);

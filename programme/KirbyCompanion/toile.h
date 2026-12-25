@@ -12,6 +12,7 @@ struct Transformation {
   float echelleY = 1;             // écrasement vertical autour du centre
   float vague = 0, phase = 0;     // ondulation horizontale en pixels
   float yeux = 1;                 // 1 : ouverts, 0 : fermés (clignement)
+  float tireX = 0, tireY = 0, tireCx = 0, tireCy = 0;  // peau tirée autour d'un point
 };
 
 class Toile {

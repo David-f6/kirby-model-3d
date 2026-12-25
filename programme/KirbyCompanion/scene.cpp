@@ -118,6 +118,9 @@ static void visage(Toile &g, const Compagnon &c) {
     default:          v.dy += 3 * sinf(t / 900.0f);
   }
   Image image = c.cerveau.image;
+  v.dx += 7 * c.doigt.chatouille * sinf(t / 22.0f);  // elle se tortille
+  v.tireX = c.doigt.tireX, v.tireY = c.doigt.tireY;
+  v.tireCx = c.doigt.x0, v.tireCy = c.doigt.y0;
   if (c.vent > .05f) {  // le souffle la fait onduler et reculer
     v.vague = 20 * c.vent, v.phase = t / 60.0f;
     v.echelleY = 1 - .08f * c.vent;
@@ -158,7 +161,7 @@ static void visage(Toile &g, const Compagnon &c) {
   }
   if (c.minuteurMarche)  // le minuteur continue pendant qu'on joue avec elle
     g.arc(C, C, 226, 7, c.minuteurReste / float(c.minuteurTotal), c.minuteurPause ? MENTHE : CORAIL);
-  if (c.vent > .05f || (c.souffleRetour && t - c.souffleRetour < 1300)) {  // traits de vent, aller ou retour
+  if ((c.vent > .05f && !c.ventDoigt) || (c.souffleRetour && t - c.souffleRetour < 1300)) {  // traits de vent, aller ou retour
     const bool retourne = c.vent <= .05f;
     const float force = retourne ? .8f : c.vent;
     for (int i = 0; i < 12; ++i) {
@@ -180,17 +183,11 @@ static void visage(Toile &g, const Compagnon &c) {
       const float p = fmodf(t / 3600.0f + i / 3.0f, 1);
       note(g, (i & 1 ? C - 165 : C + 160) + 12 * sinf(p * 9 + i), 190 - 120 * p, .55f + .35f * p, BLANC);
     }
-  if (c.bougies && !c.alerte[0]) {  // gâteau d'anniversaire : il faut souffler
-    static const uint16_t BLOND = rgb(225, 170, 105);
-    g.rectangle(C - 80, 372, 160, 56, 14, BLOND);
-    g.rectangle(C - 80, 362, 160, 28, 14, BLANC);
-    for (int i = 0; i < 3; ++i) {
-      const float x = C + (i - 1) * 46, penche = 9 * c.vent * sinf(t / 40.0f + i) + 2 * sinf(t / 170.0f + i);
-      g.trait(x, 334, x, 362, 4, i == 1 ? BLEU : MENTHE);
-      g.disque(x + penche * .4f, 322, 8 - 3 * c.vent, OR);
-      g.disque(x + penche, 313, 4.5f - 3 * c.vent, OR);
+  if (int32_t(c.coeursJusqua - t) > 0)  // des cœurs montent du doigt qui la caresse
+    for (int i = 0; i < 5; ++i) {
+      const float p = fmodf(t / 1500.0f + i / 5.0f, 1);
+      coeur(g, c.doigt.x + (i - 2) * 26 + 9 * sinf(p * 8 + i), c.doigt.y - 30 - 120 * p, 13 * sinf(3.14159f * p), CORAIL);
     }
-  }
   if (c.question) {
     g.rectangle(C - 165, 286, 330, 48, 24, BLANC);
     g.texte(C, 292, c.question->texte, PETITE, FOND);
@@ -752,7 +749,7 @@ void dessinerReglages(Toile &g, const EcranReglages &e) {
   snprintf(s, sizeof s, "Clé : %s", e.cle);
   g.texte(C, 348, s, PETITE, CREME);
   g.texte(C, 378, "puis http://192.168.4.1", PETITE, GRIS);
-  g.texte(C, 408, "Touche : quitter", PETITE, GRIS);
+  g.texte(C, 408, "Appuie : quitter", PETITE, GRIS);
 }
 
 void dessinerAttente(Toile &g, const char *titre, const char *texte, int pourcent) {
