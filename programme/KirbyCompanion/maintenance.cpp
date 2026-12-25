@@ -39,6 +39,7 @@ static void garderQr(esp_qrcode_handle_t q) {
   vue.coteQr = esp_qrcode_get_size(q);
   if (vue.coteQr > 41) vue.coteQr = 0;
   memset(qr, 0, sizeof qr);
+  vue.module = [](int x, int y) { return bool(qr[y][x / 32] >> (x % 32) & 1); };
   for (int y = 0; y < vue.coteQr; ++y)
     for (int x = 0; x < vue.coteQr; ++x)
       if (esp_qrcode_get_module(q, x, y)) qr[y][x / 32] |= 1u << (x % 32);
@@ -48,7 +49,8 @@ static void garderQr(esp_qrcode_handle_t q) {
 
 static Compagnon *moi;
 static Acces *acces;
-static String reseaux;
+static String reseaux[15];  // les plus proches d'abord
+static int nbReseaux = 0;
 static WebServer serveur(80);
 static uint32_t derniereActivite;
 static bool installe = false;
@@ -95,8 +97,17 @@ static void envoyerPage(int code, const String &message) {
   if (message.length()) h += "<p class=m>" + message + "</p>";
   h += F("<form method=post action=/reglages><fieldset><legend>WiFi</legend>"
          "<p>Pour l'heure et la météo. Sans WiFi, tout le reste fonctionne.</p>");
-  h += champ("Réseau (2,4 GHz)", "ssid", acces->ssid, "list=r maxlength=32 autocomplete=off");
-  h += "<datalist id=r>" + reseaux + "</datalist>";
+  h += "<label>Réseau<select name=ssid><option value=\"\">" + String(nbReseaux ? "Choisis ton réseau" : "Aucun réseau trouvé") + "</option>";
+  bool connu = acces->ssid.length() == 0;
+  for (int i = 0; i < nbReseaux; ++i) {
+    const bool actuel = reseaux[i] == acces->ssid;
+    connu |= actuel;
+    h += "<option value=\"" + echapper(reseaux[i]) + (actuel ? "\" selected>" : "\">") + echapper(reseaux[i]) + "</option>";
+  }
+  if (!connu) h += "<option value=\"" + echapper(acces->ssid) + "\" selected>" + echapper(acces->ssid) + " (enregistré)</option>";
+  h += "</select></label>";
+  h += champ("Absent de la liste ? Écris son nom exact (WiFi 2,4 GHz seulement)", "autre", "",
+             "maxlength=32 autocomplete=off autocapitalize=off");
   h += champ("Mot de passe (vide : inchangé)", "mdp", "", "type=password maxlength=63");
   h += champ("Ville pour la météo", "ville", c.ville, "maxlength=38");
   h += F("</fieldset><fieldset><legend>Toi</legend>");
@@ -153,7 +164,8 @@ static int entier(const char *nom, int mini, int maxi, int ancien) {
 
 static void recevoirReglages() {
   Config &c = moi->config;
-  const String ssid = serveur.arg("ssid"), mdp = serveur.arg("mdp");
+  const String autre = serveur.arg("autre"), mdp = serveur.arg("mdp");
+  const String ssid = autre.length() ? autre : serveur.arg("ssid");
   const bool change = ssid != acces->ssid || mdp.length();
   if (ssid != acces->ssid || mdp.length()) acces->motDePasse = mdp;
   acces->ssid = ssid;
@@ -215,6 +227,23 @@ static void recevoirFichier() {
   }
 }
 
+static void chercherReseaux() {
+  WiFi.setScanTimeout(12000);
+  int n = 0;
+  for (int essai = 0; essai < 2 && n <= 0; ++essai) {
+    if (essai) delay(500);
+    n = WiFi.scanNetworks();
+  }
+  for (int i = 0; i < n && nbReseaux < 15; ++i) {
+    const String nom = WiFi.SSID(i);
+    bool nouveau = nom.length() > 0;
+    for (int j = 0; j < nbReseaux; ++j) nouveau &= reseaux[j] != nom;  // plusieurs bornes, un seul nom
+    if (nouveau) reseaux[nbReseaux++] = nom;
+  }
+  Serial.printf("Recherche WiFi : %d reponses, %d reseaux\n", n, nbReseaux);
+  WiFi.scanDelete();
+}
+
 void modeReglages(Compagnon &c, Acces &a, bool (*toucher)()) {
   moi = &c;
   acces = &a;
@@ -224,10 +253,7 @@ void modeReglages(Compagnon &c, Acces &a, bool (*toucher)()) {
   arreterReseau();
 
   WiFi.mode(WIFI_STA);
-  const int n = WiFi.scanNetworks();
-  for (int i = 0; i < min(n, 15); ++i)
-    if (WiFi.SSID(i).length()) reseaux += "<option value=\"" + echapper(WiFi.SSID(i)) + "\">";
-  WiFi.scanDelete();
+  chercherReseaux();
 
   WiFi.mode(WIFI_AP);
   snprintf(vue.reseau, sizeof vue.reseau, "Figurine-%04lx", (unsigned long)((ESP.getEfuseMac() >> 24) & 0xFFFF));

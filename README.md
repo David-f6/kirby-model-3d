@@ -240,7 +240,9 @@ L'heure, la météo, le réveil, le mode nuit, l'anniversaire et la neige ont be
 1. Garde le doigt immobile 8 secondes sur l'écran. Un anneau se remplit à partir de 3 secondes.
 2. Scanne le QR code avec l'appareil photo du téléphone pour rejoindre le WiFi de la figurine. Son nom et sa clé sont aussi affichés ; la clé change à chaque fois.
 3. La page s'ouvre toute seule. Sinon, ouvre `http://192.168.4.1` dans le navigateur.
-4. Remplis ce que tu veux, puis touche « Enregistrer ». La figurine redémarre.
+4. Choisis ton WiFi dans la liste, remplis le reste, puis touche « Enregistrer ». La figurine redémarre.
+
+Si ton réseau manque dans la liste, il est peut-être en 5 GHz : la figurine ne voit que le 2,4 GHz. Tu peux aussi écrire son nom.
 
 | Partie | Réglages |
 | --- | --- |
@@ -347,12 +349,13 @@ Les principaux choix techniques :
 
 ## État du projet
 
-Au 24 décembre 2026 :
+Au 25 décembre 2026 :
 
 - [x] Modèle 3D de 80 mm terminé
 - [x] Version 2 installée sur la vraie carte : écran, tactile, audio et accéléromètre OK, 45 à 49 images par seconde
-- [ ] Accélération de l'écran du minuteur : dans ce dépôt, testée dans un émulateur mais pas encore sur la carte
-- [ ] Réglages au téléphone, WiFi, météo et sensibilité aux mouvements à essayer sur la vraie carte
+- [x] Écran de réglages corrigé : il s'ouvre sur la vraie carte et trouve les réseaux WiFi
+- [x] Écran du minuteur accéléré, de 16 à 24 images par seconde
+- [ ] Lecture du QR code, connexion au WiFi, météo et sensibilité aux mouvements à confirmer sur la vraie carte
 - [ ] Pièces imprimées et figurine montée : le montage n'a été vérifié que sur le modèle 3D
 
 ## Licences et droits
