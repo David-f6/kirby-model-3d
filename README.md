@@ -25,7 +25,7 @@ Il donne aussi l'heure et la météo, aide à se concentrer, réclame à manger 
 ## Présentation
 
 - **Un visage vivant :** 16 expressions animées, qui clignent des yeux et suivent le doigt du regard.
-- **Sept écrans :** visage, horloge, météo, minuteur, messages, jeux et souvenirs, plus un écran Spotify facultatif.
+- **Huit écrans :** visage, horloge, météo, minuteur, messages, jeux, souvenirs et mode nuit, plus un écran Spotify facultatif.
 - **Sept activités :** repas, boule à réponses, bulles, écho, réflexe, dés et musique.
 - **Sensible :** elle réagit aux caresses, aux chatouilles, quand on lui étire la joue ou qu'on lui cache les yeux, et quand on la secoue, la soulève ou la retourne.
 - **Personnelle :** prénom, anniversaire, messages et réveil se règlent depuis un téléphone, sans application.
@@ -36,6 +36,8 @@ Il donne aussi l'heure et la météo, aide à se concentrer, réclame à manger 
 ![Les écrans de la figurine](docs/images/apercu-ecrans.png)
 
 ![Les jeux, les repas, les gestes du doigt et Spotify](docs/images/apercu-jeux.png)
+
+![L'écran « Mode nuit » coupé puis activé, et la lune sur le visage](docs/images/apercu-nuit.png)
 
 *Aperçus dessinés sur PC, avec des données d'exemple.*
 
@@ -239,6 +241,10 @@ sauf pendant une partie ou quand le minuteur tourne à l'écran.
 | Messages | Un mot gentil tiré au hasard | Tape : un autre message |
 | Jeux | Menu des sept activités | Tape : ouvrir une activité |
 | Nous | Nombre de câlins et jours passés ensemble | |
+| Nuit | Sons coupés, sauf le réveil, et écran tamisé | Tape sur la lune : activer ou couper. Tape sur « Auto » : suivre ou non l'horaire |
+
+Pour ouvrir l'écran Nuit depuis le visage, glisse vers la droite. Avec « Auto », l'horaire reprend la main au changement suivant.
+Sans « Auto », seul le bouton compte. Une petite lune en haut du visage rappelle que les sons sont coupés.
 
 ### Les jeux et le repas
 
@@ -261,11 +267,11 @@ La flèche en bas de l'écran, ou un glissement sur le côté, ramène au menu.
 - Elle pose de temps en temps une petite question, avec deux réponses à toucher.
 - Elle affiche parfois un message, sans bruit. Un rappel de pause peut aussi être activé.
 - Le réveil sonne pendant une minute au plus. Un contact sur l'écran l'arrête.
-- De 23 h à 7 h, elle est silencieuse et tamisée. Seul le réveil peut sonner.
+- De 23 h à 7 h, elle passe en mode nuit : silencieuse et tamisée. Seul le réveil peut sonner.
 - Le jour de l'anniversaire, elle le souhaite en musique au premier contact.
 - La neige tombe à partir du 15 décembre.
 
-L'heure, la météo, le réveil, le mode nuit, l'anniversaire et la neige ont besoin du WiFi. L'heure est perdue quand on débranche la figurine.
+L'heure, la météo, le réveil, l'horaire du mode nuit, l'anniversaire et la neige ont besoin du WiFi. L'heure est perdue quand on débranche la figurine.
 
 ## Réglages et mises à jour
 
@@ -283,7 +289,7 @@ Si ton réseau manque dans la liste, il est peut-être en 5 GHz : la figurine ne
 | WiFi | Réseau (2,4 GHz), mot de passe, ville pour la météo |
 | Toi | Prénom, anniversaire, messages |
 | Réveil et pauses | Heure et jours du réveil, durées du minuteur, rappel de pause |
-| Écran et son | Volume, luminosité, heures de nuit, neige, réaction au souffle et son réglage, orientation de l'image |
+| Écran et son | Volume, luminosité, heures de nuit et suivi automatique de l'horaire, neige, réaction au souffle et son réglage, orientation de l'image |
 | Spotify | Afficher l'écran, oublier le compte relié |
 
 Pour quitter sans rien changer, appuie une seconde sur l'écran : une simple tape ne suffit pas. Sinon, elle redémarre seule après 10 minutes sans téléphone connecté.
@@ -347,7 +353,7 @@ Recompile ensuite le programme.
 | L'ordinateur ne voit pas la carte | Essaie un autre câble USB-C, puis sans la rallonge. Si cela marche seulement sans elle, change de rallonge. |
 | Le visage n'est pas droit | Change l'orientation sur la page de réglages. |
 | Les sons grésillent | Baisse le volume : glisse vers le bas sur le visage. |
-| Aucun son la nuit | C'est normal de 23 h à 7 h. Change les heures sur la page de réglages. |
+| Aucun son, et une petite lune sur le visage | Le mode nuit est actif, comme chaque soir de 23 h à 7 h. Coupe-le sur l'écran Nuit, ou change les heures sur la page de réglages. |
 | Elle réagit mal au souffle | Souffle 2 ou 3 secondes vers la prise USB, puis refais le [réglage du souffle](#souffle-micro-et-vie-privée). |
 | L'animation ralentit | C'est normal quand personne ne la touche : elle chauffe moins. Touche l'écran, elle redevient fluide. |
 | La coque devient chaude | Débranche-la et ouvre le capot. La température de la puce s'affiche avec `d` dans le moniteur série. |
@@ -427,16 +433,17 @@ Au 26 décembre 2026 :
 
 - [x] Modèle 3D de 80 mm terminé : les 5 pièces sont étanches, sans défaut de maillage
 - [x] Code compilé depuis ce dépôt : le résultat est identique à `mise-a-jour.bin`, à la date de compilation près
-- [x] Dernière version installée sur la vraie carte par USB, sans toucher BOOT
-- [x] Mise à jour sans câble par la page de réglages, avec la version précédente
+- [x] Version « moins de chaleur » installée sur la vraie carte par USB, sans toucher BOOT
+- [x] Transfert de données et programmation à travers la rallonge USB-C
+- [x] Mise à jour sans câble par la page de réglages, avec la version du 25 décembre
 - [x] Température de la puce au repos, coque ouverte : 41,6 °C avec les économies, 54,4 °C sans (mesure courte)
-- [x] Avec la version précédente : tous les écrans et jeux passés sans plantage, et deux programmations de suite sans toucher BOOT
+- [x] Avec la version du 25 décembre : tous les écrans et jeux passés sans plantage, et deux programmations de suite sans toucher BOOT
 - [x] Heure, météo et Spotify (titre et pochette)
-- [x] WiFi : 9 min 40 sans aucune perte avec la version précédente, et aucune coupure pendant les mesures de température
+- [x] WiFi : 9 min 40 sans aucune perte avec la version du 25 décembre, et aucune coupure pendant les mesures de température
 
 **À vérifier**
 
-- [ ] Transfert de données à travers la rallonge USB-C, **avant de fermer la coque**
+- [ ] Installation sur la carte de la version actuelle : écran Nuit et correction des sons très courts, pas encore confirmés sur la carte
 - [ ] Température coque fermée : une heure de marche, **avec les vis seulement, avant de coller les pieds**
 - [ ] Souffle et secousses sur la vraie carte
 - [ ] Test de plusieurs heures

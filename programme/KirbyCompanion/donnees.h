@@ -25,6 +25,8 @@ struct Config {
   uint8_t saisons = 1, motsDoux = 1;
   uint8_t micro = 1, spotify = 0;
   uint8_t souffleVolume = 0, souffleGraves = 0;  // mesurés avec un vrai souffle : volume / 16 et % ; 0 : seuils de config.h, 1 : à régler
+  uint8_t nuitAuto = 1;    // suivre l'horaire ci-dessus
+  uint8_t nuitChoisie = 0;  // bouton de l'écran Nuit : 0 aucun choix, 1 activée, 2 désactivée
 };
 
 struct Souvenirs {  // ce que la figurine retient d'elle-même
@@ -71,4 +73,4 @@ enum CommandeSpotify : uint8_t { SPO_RIEN, SPO_LECTURE, SPO_SUIVANT, SPO_PRECEDE
 
 enum Mouvement : uint8_t { MVT_AUCUN, MVT_SECOUE, MVT_SOULEVE, MVT_RETOURNE, MVT_REDRESSE };
 enum Page : uint8_t { PAGE_VISAGE, PAGE_HORLOGE, PAGE_METEO, PAGE_MINUTEUR, PAGE_MESSAGE, PAGE_JEU, PAGE_NOUS,
-                      PAGE_SPOTIFY, NB_PAGES };
+                      PAGE_SPOTIFY, PAGE_NUIT, NB_PAGES };

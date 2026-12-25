@@ -103,6 +103,7 @@ class Compagnon {
   void jouerAvecDoigt();
   void repondre(bool a);
   void temps();
+  void toucherNuit();
   void minuteur(uint32_t dt);
   void jouerJeu(uint32_t dt);
   void nouvelleBulle(Bulle &b, bool enBas);
@@ -127,4 +128,5 @@ class Compagnon {
   int32_t jourFete = -1;
   int dernierMessage = -1;
   bool retournee = false;
+  bool nuitPrevue = false, nuitConnue = false, bonneNuit = false;
 };
