@@ -16,6 +16,7 @@
 #include <ESP_I2S.h>
 #include <SensorQMI8658.hpp>
 #include <TouchDrvCSTXXX.hpp>
+#include <WiFi.h>
 #include <Wire.h>
 
 #include "affichage.h"
@@ -45,6 +46,8 @@ static DetecteurSouffle ecoute;         // seulement dans tacheAudio, sauf l'aff
 static volatile float souffle = 0;
 static uint32_t touchers = 0;  // pour repérer des touchers parasites
 static float imagesParSeconde = 0, calculMs = 0;
+static float puce = 0, puceMax = 0;  // température dans la puce, en °C (plus élevée que celle de la carte)
+static bool tropChaude = false, sansEconomies = false;
 
 // Compte les plantages rapprochés ; survit à un redémarrage, pas à un débranchement.
 RTC_NOINIT_ATTR static uint32_t marque, plantages;
@@ -170,9 +173,12 @@ static void diagnostic() {
   Serial.printf("Spotify : %s, %s, pochette %s %s\n", moi.config.spotify ? "active" : "desactive", PHASES[spo.phase],
                 ok(spo.pochette), spo.message);
   Serial.printf("%.1f images/s, calcul %.1f ms/image, %lu bandes envoyees\n", imagesParSeconde, calculMs, (unsigned long)bandesEnvoyees());
+  Serial.printf("Puce : %.1f C (maximum %.1f C)%s%s | processeur %lu MHz | WiFi %s\n", puce, puceMax,
+                tropChaude ? ", refroidissement en cours" : "", sansEconomies ? ", economies coupees" : "",
+                (unsigned long)getCpuFrequencyMhz(), WiFi.getSleep() ? "econome" : "toujours eveille");
   Serial.printf("RAM interne libre : %u Ko (minimum %u Ko)\n", heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024,
                 heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL) / 1024);
-  Serial.println("A-P : visages | s : sons | p : ecran suivant | j : jeu suivant | k : lancer | q : question | v : micro | c : regler le souffle | m : reglages | d : diagnostic");
+  Serial.println("A-P : visages | s : sons | p : ecran suivant | j : jeu suivant | k : lancer | q : question | v : micro | c : regler le souffle | t : economies | m : reglages | d : diagnostic");
 }
 
 static void lireSerie(uint32_t t) {
@@ -192,6 +198,12 @@ static void lireSerie(uint32_t t) {
     moi.jeux.ouvrir(Activite(a), t);
   }
   if (c == 'c') moi.reglerSouffle();
+  if (c == 't') {  // comparer la temperature avec et sans les economies
+    sansEconomies = !sansEconomies;
+    puceMax = puce;
+    WiFi.setSleep(!sansEconomies);
+    Serial.println(sansEconomies ? "Economies coupees" : "Economies actives");
+  }
   if (c == 'q') moi.changerPage(PAGE_VISAGE), moi.poserQuestion();
   static uint32_t finMesures = 0, prochaineMesure = 0;
   if (c == 'v') finMesures = t + 20000, prochaineMesure = t;  // souffler pour voir les valeurs
@@ -288,8 +300,30 @@ void loop() {
   commanderSpotify(moi.commande);
   if (moi.maintenance) modeReglages(moi, acces, doigtPose);
 
+  // Température : au-delà de PUCE_CHAUDE, moins d'images et moins de lumière jusqu'à ce qu'elle refroidisse
+  static uint32_t prochaineMesurePuce = 0;
+  if ((int32_t)(t - prochaineMesurePuce) >= 0) {
+    prochaineMesurePuce = t + 2000;
+    const float c = temperatureRead();
+    if (!isnan(c)) puce = puce ? puce + .3f * (c - puce) : c, puceMax = max(puceMax, puce);
+    if (puce >= PUCE_CHAUDE) tropChaude = true;
+    if (puce <= PUCE_REFROIDIE) tropChaude = false;
+  }
+
+  // Économies : pleine vitesse quand on joue avec elle, plus lente et moins lumineuse sinon
+  static uint32_t dernierToucher = 0;
+  if (e.touche) dernierToucher = t;
+  const uint32_t seule = t - dernierToucher;  // temps depuis le dernier contact
+  const bool endormie = moi.page == PAGE_VISAGE && moi.cerveau.etat == STATE_SLEEP;
+  const bool joue = seule < DELAI_CALME || moi.page == PAGE_JEU;
+  uint32_t periode = joue ? PERIODE_IMAGE : endormie ? PERIODE_REPOS : PERIODE_CALME, mhz = joue ? MHZ_JEU : MHZ_CALME;
+  int lum = moi.luminosite;
+  if (!joue && !moi.alarme && seule > DELAI_TAMISE) lum = max(lum * LUMINOSITE_REPOS / 100, min(lum, 8));
+  if (tropChaude) periode = PERIODE_REPOS, mhz = MHZ_CALME, lum = min(lum, LUMINOSITE_CHAUDE);
+  if (sansEconomies) periode = PERIODE_IMAGE, mhz = MHZ_JEU, lum = moi.luminosite;
+  if (getCpuFrequencyMhz() != mhz) setCpuFrequencyMhz(mhz);
   static int luminosite = -1;
-  if (moi.luminosite != luminosite) reglerLuminosite(luminosite = moi.luminosite);
+  if (lum != luminosite) reglerLuminosite(luminosite = lum);
   if (moi.volumeChange && audioOk) {
     Wire.setClock(100000);
     es8311_voice_volume_set(codec, moi.config.volume, nullptr);
@@ -315,9 +349,14 @@ void loop() {
     enregistrerAcces(acces);
   }
 
-  const uint32_t debut = micros();
-  if (ecranOk) afficher(dessin, &moi);
-  calculMs += .05f * ((micros() - debut) / 1000.0f - calculMs);
+  static uint32_t images = 0, depuis = 0, derniereImage = 0;
+  if (ecranOk && t - derniereImage >= periode) {
+    derniereImage = t;
+    const uint32_t debut = micros();
+    afficher(dessin, &moi);
+    calculMs += .05f * ((micros() - debut) / 1000.0f - calculMs);
+    ++images;
+  }
 
   lireSerie(t);
   gererReseau();
@@ -330,8 +369,6 @@ void loop() {
     valide = true;
   }
 
-  static uint32_t images = 0, depuis = 0;
-  ++images;
   if (t - depuis >= 5000) {
     imagesParSeconde = images * 1000.0f / (t - depuis);
     images = 0;

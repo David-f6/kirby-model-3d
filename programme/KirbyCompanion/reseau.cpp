@@ -15,7 +15,7 @@ static SemaphoreHandle_t verrou = nullptr;
 // Suivi des coupures, pour le diagnostic
 static volatile uint32_t coupures = 0;
 static volatile int raison = 0;
-static bool etaitConnecte = false;
+static volatile bool etaitConnecte = false, reveillerRadio = false;
 static uint32_t perduA = 0;
 
 EtatWifi etatWifi() { return {wifiConnecte() ? WiFi.RSSI() : 0, WiFi.channel(), coupures, raison}; }
@@ -165,11 +165,11 @@ void demarrerReseau(const Acces &a, const Config &c) {
   WiFi.mode(WIFI_STA);
   WiFi.setHostname("figurine");
   WiFi.setAutoReconnect(true);
-  WiFi.setSleep(false);  // alimentée par USB : la radio reste éveillée, la liaison tient mieux
+  WiFi.setSleep(true);  // la radio dort entre deux messages : allumée en continu, c'est elle qui chauffe le plus
   WiFi.setScanMethod(WIFI_ALL_CHANNEL_SCAN);  // s'il y a plusieurs bornes du même nom, prendre la plus forte
   WiFi.setSortMethod(WIFI_CONNECT_AP_BY_SIGNAL);
   WiFi.onEvent([](arduino_event_id_t, arduino_event_info_t info) {
-    if (etaitConnecte) coupures = coupures + 1;
+    if (etaitConnecte) coupures = coupures + 1, reveillerRadio = true;
     etaitConnecte = false;
     raison = info.wifi_sta_disconnected.reason;
   }, ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
@@ -182,6 +182,10 @@ void demarrerReseau(const Acces &a, const Config &c) {
 void gererReseau() {
   if (voulu) {  // la reconnexion automatique abandonne parfois : relancer au bout de 20 s
     const uint32_t t = millis();
+    if (reveillerRadio && WiFi.status() == WL_CONNECTED) {
+      reveillerRadio = false;
+      WiFi.setSleep(false);  // la liaison a décroché : garder la radio éveillée jusqu'au prochain démarrage
+    }
     if (WiFi.status() == WL_CONNECTED) perduA = t;
     else if (t - perduA > 20000) perduA = t, WiFi.reconnect();
   }
