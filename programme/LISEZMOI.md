@@ -44,7 +44,7 @@ Glisse le doigt à gauche ou à droite pour changer d'écran : visage, horloge, 
 
 1. Garde le doigt immobile 8 secondes, puis scanne le QR code avec l'appareil photo du téléphone.
 2. La page s'ouvre toute seule. Sinon, ouvre `http://192.168.4.1`.
-3. Choisis le WiFi (2,4 GHz), le prénom, la ville, les messages, le réveil, puis enregistre.
+3. Choisis ton WiFi dans la liste (2,4 GHz seulement), son mot de passe, le prénom, la ville, les messages, le réveil, puis enregistre.
 
 Une tape sur l'écran quitte les réglages sans rien changer. La météo vient d'open-meteo.com, qui ne reçoit que la ville et ses coordonnées.
 Les réglages restent dans la carte. Ils ne sont ni dans le code ni dans les fichiers `.bin`.
@@ -79,8 +79,9 @@ Moniteur série à 115200 bauds. Commandes : `A` à `P` (majuscules) pour les 16
 
 - Compilé pour cette carte (noyau esp32 3.3.10) et démarré dans un émulateur ESP32-S3, sans écran ni WiFi.
 - Logique, gestes, mini-jeu, réveil, mouvements, dessins et sons : testés sur PC.
-- Installé sur la vraie carte le 24 décembre 2026 : diagnostic OK, 45 à 49 images/s, 16 sur le minuteur. Ce paquet accélère
-  le minuteur ; cette retouche est testée dans l'émulateur, pas encore sur la carte.
-- Restent à essayer : réglages au téléphone, WiFi, météo, sensibilité aux mouvements.
+- Installé sur la vraie carte le 24 décembre 2026 : diagnostic OK, 45 à 49 images/s.
+- 25 décembre 2026 : correction de l'écran de réglages, qui plantait à l'affichage du QR code, liste des réseaux plus visible
+  et minuteur plus rapide.
+- Restent à essayer : météo, sensibilité aux mouvements.
 
 Police Fredoka : licence SIL OFL 1.1 (`outils/OFL.txt`). Pilote `es8311` : Espressif, licence Apache 2.0, repris du dépôt Waveshare.
