@@ -35,6 +35,10 @@ static const Pas ROULE[]   = {{190, 300, 90, .6f, 0, .7f}, {0, 0, 45, 0, 0, 0}, 
 static const Pas CROQUE[]  = {{900, 500, 60, .7f, 0, 2}, {0, 0, 90, 0, 0, 0}, {800, 450, 60, .6f, 0, 2}, {0, 0, 110, 0, 0, 0},
                               {850, 480, 60, .6f, 0, 2}, {0, 0, 110, 0, 0, 0}, {700, 420, 60, .5f, 0, 2}, {}};
 static const Pas SOUFFLE[] = {{300, 1400, 350, .7f, 0, 2}, {1400, 500, 650, .7f, 0, 2}, {}};
+static const Pas BOING[]   = {{260, 620, 70, .8f, 0, .3f}, {620, 330, 90, .7f, 0, .3f}, {330, 520, 90, .5f, 0, .3f},
+                              {520, 380, 90, .4f, 0, .3f}, {380, 440, 90, .25f, 0, .3f}, {}};
+static const Pas RIRE[]    = {{780, 980, 65, .7f, 0, .15f}, {0, 0, 40, 0, 0, 0}, {860, 1080, 65, .7f, 0, .15f}, {0, 0, 40, 0, 0, 0},
+                              {800, 1010, 65, .7f, 0, .15f}, {0, 0, 40, 0, 0, 0}, {900, 1160, 90, .7f, 0, .15f}, {}};
 // Gamme de cinq notes : tout ce qu'on joue au hasard sonne juste.
 static const Pas NOTE0[]   = {{330, 330, 260, .7f, 0, .25f}, {}};
 static const Pas NOTE1[]   = {{370, 370, 260, .7f, 0, .25f}, {}};
@@ -46,7 +50,7 @@ static const Pas NOTE6[]   = {{740, 740, 260, .7f, 0, .25f}, {}};
 static const Pas NOTE7[]   = {{880, 880, 260, .7f, 0, .25f}, {}};
 
 static const Pas *const TABLE[NB_SONS] = {nullptr, BONJOUR, CONTENT, BOOP, RONRON, GROGNE, DODO, REVEIL,
-                                          ETOURDI, POP, RATE, GAGNE, NOTIF, ALARME, FETE, PAGE_, ROULE, CROQUE, SOUFFLE,
+                                          ETOURDI, POP, RATE, GAGNE, NOTIF, ALARME, FETE, PAGE_, ROULE, CROQUE, SOUFFLE, BOING, RIRE,
                                           NOTE0, NOTE1, NOTE2, NOTE3, NOTE4, NOTE5, NOTE6, NOTE7};
 
 void Synthe::jouer(Son s) {

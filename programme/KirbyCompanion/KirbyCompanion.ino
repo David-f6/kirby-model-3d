@@ -43,6 +43,7 @@ static bool ecranOk = false, tactileOk = false, audioOk = false, imuOk = false;
 static bool microOk = false;
 static DetecteurSouffle ecoute;         // seulement dans tacheAudio, sauf l'affichage des mesures
 static volatile float souffle = 0;
+static uint32_t touchers = 0;  // pour repérer des touchers parasites
 static float imagesParSeconde = 0, calculMs = 0;
 
 // Compte les plantages rapprochés ; survit à un redémarrage, pas à un débranchement.
@@ -152,14 +153,26 @@ static void diagnostic() {
   if (imuOk) imu.getAccelerometer(x, y, z);
   Serial.println("\n--- Figurine v3 ---");
   Serial.printf("Ecran : %s\nPSRAM : %s\nTactile : %s\nAudio : %s\n", ok(ecranOk), ok(psramFound()), ok(tactileOk), ok(audioOk));
-  Serial.printf("Micro : %s (volume %.0f)\n", ok(microOk), ecoute.niveau);
+  Serial.printf("Micro : %s (volume %.0f), souffle regle : volume %d, graves %d %%\n", ok(microOk), ecoute.niveau,
+                moi.config.souffleVolume * 16, moi.config.souffleGraves);
   Serial.printf("Accelerometre : %s (%.2f %.2f %.2f)\n", ok(imuOk), x, y, z);
   Serial.printf("WiFi : %s | Heure : %s | Meteo : %s\n", acces.ssid.isEmpty() ? "non regle" : wifiConnecte() ? "connecte" : "non connecte",
                 lireHeure().valide ? "OK" : "-", lireMeteo().valide ? "OK" : "-");
+  static const char *const PAGES[NB_PAGES] = {"visage", "horloge", "meteo", "minuteur", "message", "jeux", "nous", "spotify"};
+  static const char *const PHASES[] = {"eteint", "attend le WiFi", "compte a relier", "relie, rien en lecture", "relie, morceau recu"};
+  static EtatSpotify spo;
+  lireSpotify(spo);  // ni titre ni compte : seulement l'etat
+  Serial.printf("Ecran affiche : %s (activite %d) | allumee depuis %lu min | cause du demarrage : %d\n", PAGES[moi.page], moi.jeux.act,
+                (unsigned long)(millis() / 60000), esp_reset_reason());
+  const EtatWifi w = etatWifi();
+  Serial.printf("WiFi : signal %d dBm, canal %d, %lu coupures, derniere raison %d | touchers : %lu\n", w.signal, w.canal,
+                (unsigned long)w.coupures, w.raison, (unsigned long)touchers);
+  Serial.printf("Spotify : %s, %s, pochette %s %s\n", moi.config.spotify ? "active" : "desactive", PHASES[spo.phase],
+                ok(spo.pochette), spo.message);
   Serial.printf("%.1f images/s, calcul %.1f ms/image, %lu bandes envoyees\n", imagesParSeconde, calculMs, (unsigned long)bandesEnvoyees());
   Serial.printf("RAM interne libre : %u Ko (minimum %u Ko)\n", heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024,
                 heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL) / 1024);
-  Serial.println("A-P : visages | s : sons | p : ecran suivant | j : jeu suivant | k : lancer | q : question | v : micro | m : reglages | d : diagnostic");
+  Serial.println("A-P : visages | s : sons | p : ecran suivant | j : jeu suivant | k : lancer | q : question | v : micro | c : regler le souffle | m : reglages | d : diagnostic");
 }
 
 static void lireSerie(uint32_t t) {
@@ -178,6 +191,7 @@ static void lireSerie(uint32_t t) {
     moi.changerPage(PAGE_JEU);
     moi.jeux.ouvrir(Activite(a), t);
   }
+  if (c == 'c') moi.reglerSouffle();
   if (c == 'q') moi.changerPage(PAGE_VISAGE), moi.poserQuestion();
   static uint32_t finMesures = 0, prochaineMesure = 0;
   if (c == 'v') finMesures = t + 20000, prochaineMesure = t;  // souffler pour voir les valeurs
@@ -244,6 +258,9 @@ void loop() {
   Entree e;
   e.t = t;
   e.touche = lireTactile(e.x, e.y);
+  static bool touchait = false;
+  if (e.touche && !touchait) ++touchers;
+  touchait = e.touche;
   float ax, ay, az;
   if (imuOk && imu.getAccelerometer(ax, ay, az)) e.mouvement = detecteur.maj(t, ax, ay, az);
   static Heure heure;
@@ -257,6 +274,11 @@ void loop() {
   e.heure = heure;
   e.meteo = meteo;
   e.souffle = souffle;
+  e.micro = microOk;
+  e.volume = ecoute.niveau;
+  e.graves = ecoute.grave;
+  ecoute.partGraves = moi.config.souffleGraves / 100.0f;
+  ecoute.mini = moi.config.souffleVolume > 1 ? moi.config.souffleVolume * 16 : 0;
   static EtatSpotify spotify;
   lireSpotify(spotify);
   e.spotify = &spotify;
