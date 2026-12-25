@@ -17,6 +17,7 @@ void Compagnon::demarrer(uint32_t maintenant, uint32_t graine) {
   prochainMotDoux = maintenant + DELAI_MOT_DOUX;
   prochaineQuestion = maintenant + DELAI_QUESTION;
   dernierFaim = maintenant;
+  prochaineProposition = maintenant + 6000;
   prochainCreux = maintenant + 600000;
   jeux.prefere = Plat((graine >> 4) % NB_PLATS);
   preparerMinuteur(false);
@@ -86,6 +87,8 @@ static const Question QUESTIONS[] = {
     {"Tu veux un secret ?", "Dis-moi", "Garde-le", "J'adore ton bureau.", "Motus et bouche cousue.", IMG_CLIN, IMG_MALIN, ACT_MENU},
     {"Je fais une grimace ?", "Vas-y !", "Non merci", "Et voilà !", "Dommage, elle était belle.", IMG_GRIMACE, IMG_PETIT_O, ACT_MENU},
 };
+static const Question PROPOSER_REGLAGE = {"On règle mon souffle ?", "Allez !", "Plus tard", "", "D'accord, une autre fois.",
+                                         IMG_JOYEUX, IMG_CLIN, ACT_MENU};
 constexpr int NB_QUESTIONS = sizeof QUESTIONS / sizeof *QUESTIONS;
 
 void Compagnon::poserQuestion() {
@@ -101,7 +104,12 @@ void Compagnon::poserQuestion() {
 
 void Compagnon::repondre(bool a) {
   const Question q = *question;
+  const bool regler = question == &PROPOSER_REGLAGE;
   question = nullptr;
+  if (regler && a) {
+    reglerSouffle();
+    return;
+  }
   if (a && q.suiteA != ACT_MENU) {
     changerPage(PAGE_JEU);
     jeux.ouvrir(q.suiteA, t);
@@ -113,14 +121,62 @@ void Compagnon::repondre(bool a) {
 
 // ---------- Souffle ----------
 
+void Compagnon::reglerSouffle() {
+  changerPage(PAGE_VISAGE);
+  annoncer("Chut, j'écoute la pièce…", 30000, SON_AUCUN, IMG_PETIT_O);
+  reglage = 1;
+  debutReglage = t;
+  calme = meilleurVolume = meilleursGraves = 0;
+  nbMesures = 0;
+}
+
+void Compagnon::mesurerSouffle() {
+  if (!reglage) return;
+  if (!alerte[0] || alarme || page != PAGE_VISAGE) {  // fermé d'une tape, ou interrompu
+    reglage = 0;
+    return;
+  }
+  const uint32_t age = t - debutReglage;
+  if (reglage == 1) {
+    if (age > 800) calme = fmaxf(calme, entree.volume);  // laisse passer le bruit du doigt
+    if (age < 2800) return;
+    annoncer("Souffle sur moi, longtemps !", 30000, SON_AUCUN, IMG_JOYEUX);
+    reglage = 2;
+    debutReglage = t;
+    return;
+  }
+  // Le plus fort des moments où le volume reste élevé pendant 8 mesures de suite
+  volumes[nbMesures % 8] = entree.volume;
+  graves[nbMesures % 8] = entree.graves;
+  if (++nbMesures >= 16) nbMesures -= 8;
+  if (nbMesures >= 8) {
+    float v = volumes[0], g = 0;
+    for (int i = 0; i < 8; ++i) v = fminf(v, volumes[i]), g += fminf(graves[i], 1) / 8;
+    if (v > meilleurVolume) meilleurVolume = v, meilleursGraves = g;
+  }
+  if (age < 9000) return;
+  reglage = 0;
+  if (meilleurVolume < fmaxf(2 * calme, 48)) {
+    annoncer("Rien senti ! Souffle vers ma prise USB.", 8000, SON_RATE, IMG_INQUIET);
+    prochaineProposition = t + 9000;
+    reglagePropose = false;  // propose de recommencer
+    return;
+  }
+  config.souffleVolume = borner(fmaxf(meilleurVolume * .5f, calme * 1.3f) / 16, 2, 255);
+  config.souffleGraves = borner(meilleursGraves * 50, 1, 40);  // la moitié de ce qui a été mesuré
+  sauverConfig = true;
+  annoncer("C'est réglé ! Souffle encore pour voir.", 6000, SON_GAGNE, IMG_ECLAT);
+}
+
 void Compagnon::souffle(uint32_t dt) {
-  const float force = config.micro ? entree.souffle : 0;
+  const float micro = config.micro ? entree.souffle : 0, force = fmaxf(micro, doigt.frottement);
+  if (force > .12f) ventDoigt = doigt.frottement >= micro;
   const bool avant = vent > .12f;
   vent += (1 - expf(-float(dt) / (force > vent ? 80 : 180))) * (force - vent);
   const bool encore = vent > .12f;
   if (encore) derniereAction = t;
-  if (page == PAGE_JEU && jeux.act == ACT_BOULE && force > 0) jeux.lancer();
-  if (page != PAGE_VISAGE || alarme || question) {
+  if (page == PAGE_JEU && jeux.act == ACT_BOULE && micro > 0) jeux.lancer();
+  if (page != PAGE_VISAGE || alarme || question || reglage) {
     dureeVent = 0;
     return;
   }
@@ -128,14 +184,8 @@ void Compagnon::souffle(uint32_t dt) {
     dureeVent += dt;
     cerveau.reveiller(t);
     cerveau.forcer(STATE_BOOP, IMG_ECLAT, 400, t);  // face au vent, les yeux plissés
-    if (bougies && dureeVent > 500) {
-      bougies = false;
-      jourBougies = entree.heure.jourAbsolu;
-      annoncer("Bravo ! Fais un vœu…", 8000, SON_FETE, IMG_JOYEUX);
-      dureeVent = 0;
-    }
   } else if (avant) {
-    if (dureeVent > 1500) {  // elle gonfle les joues et souffle à son tour
+    if (dureeVent > (ventDoigt ? 700 : 1500)) {  // elle gonfle les joues et souffle à son tour
       cerveau.forcer(STATE_BOOP, IMG_JOUES, 1500, t);
       souffleRetour = t ? t : 1;
       jouer(SON_SOUFFLE);
@@ -144,6 +194,36 @@ void Compagnon::souffle(uint32_t dt) {
       jouer(SON_BOOP);
     }
     dureeVent = 0;
+  }
+}
+
+// ---------- Doigt sur le visage ----------
+
+void Compagnon::jouerAvecDoigt() {
+  const bool actif = page == PAGE_VISAGE && !question && !alarme && !reglage && !ignorerAppui;
+  doigt.maj(t, entree.touche, entree.x, entree.y, actif);
+  if (cerveau.son == SON_RONRON) coeursJusqua = t + 1500;
+  if (doigt.chatouille > .3f) {
+    cerveau.forcer(STATE_HAPPY, (t / 420) % 2 ? IMG_RIRE : IMG_ECLAT, 700, t);
+    if (atteint(t, prochainRire)) {
+      jouer(SON_RIRE);
+      prochainRire = t + 900;
+    }
+  }
+  if (doigt.unTour) {
+    cerveau.forcer(STATE_DIZZY, IMG_ETOURDI, DUREE_ETOURDI, t);
+    jouer(SON_ETOURDI);
+  }
+  if (doigt.etire) cerveau.forcer(STATE_BOOP, IMG_PETIT_O, 250, t);
+  if (doigt.lache) {
+    const bool fort = hypotf(doigt.tireX, doigt.tireY) > 45;
+    cerveau.forcer(STATE_HAPPY, fort ? IMG_RIRE : IMG_JOYEUX, 1600, t);
+    jouer(SON_BOING);
+  }
+  if (doigt.surYeux) cerveau.forcer(STATE_BOOP, IMG_SOURIRE, 250, t);
+  if (doigt.decouvre) {  // coucou !
+    cerveau.forcer(STATE_HAPPY, cerveau.hasard(2) ? IMG_JOYEUX : IMG_ECLAT, 1800, t);
+    jouer(SON_CONTENT);
   }
 }
 
@@ -282,7 +362,7 @@ void Compagnon::gestes() {
     jeux.lever(souvenirs);
     const uint32_t duree = vuEn - debutAppui;
     const int dx = x1 - x0, dy = y1 - y0;
-    if (ignorerAppui) return;
+    if (ignorerAppui || (page == PAGE_VISAGE && doigt.prisEnCharge)) return;
     if (duree < 600 && (abs(dx) > 90 || abs(dy) > 90)) glisse(dx, dy);
     else if (duree < 600 && !aBouge && page != PAGE_VISAGE) tape();
   }
@@ -331,7 +411,6 @@ void Compagnon::temps() {
     const int d = config.nuitDebut, f = config.nuitFin;
     nuit = d < f ? h.h >= d && h.h < f : d > f && (h.h >= d || h.h < f);
     fete = config.annivMois && h.mois == config.annivMois && h.jour == config.annivJour;
-    bougies = fete && jourBougies != h.jourAbsolu;
     jeux.prefere = Plat(uint32_t(h.jourAbsolu) * 5 % NB_PLATS);  // change chaque jour
     neige = config.saisons && h.mois == 12 && h.jour >= 15;
     if (!souvenirs.premierJour) {
@@ -394,7 +473,14 @@ void Compagnon::temps() {
     prochainCreux = t + 3 * 3600000UL;
     annoncer("J'ai un petit creux…", 6000, SON_AUCUN, IMG_INQUIET);
   }
-  if (!alerte[0] && atteint(t, prochaineQuestion)) {
+  if (!reglagePropose && entree.micro && config.micro && config.souffleVolume == 1 && page == PAGE_VISAGE && !nuit && !alerte[0] &&
+      !question && !presse && atteint(t, prochaineProposition)) {
+    reglagePropose = true;
+    question = &PROPOSER_REGLAGE;
+    finQuestion = t + 90000;
+    cerveau.reveiller(t);
+  }
+  if (!alerte[0] && !question && atteint(t, prochaineQuestion)) {
     if (config.motsDoux && !occupe && !minuteurMarche && !presse) poserQuestion();
     else if (occupe || minuteurMarche) prochaineQuestion = t + 300000;
     else if (!config.motsDoux) prochaineQuestion = t + DELAI_QUESTION;
@@ -496,11 +582,14 @@ void Compagnon::maj(const Entree &e) {
   if (cerveau.calin) {
     ++souvenirs.calins;
     if (alerte[0] && !alarme) finAlerte = t;  // une tape ferme le message
+    reglage = 0;
   }
   if (enJeu || (minuteurMarche && page == PAGE_MINUTEUR)) cerveau.reveiller(t);  // écran utile : ne pas s'endormir
 
   mouvement(e.mouvement);
   if (retournee && page == PAGE_VISAGE) cerveau.forcer(STATE_ANGRY, IMG_GRIMACE, 400, t);
+  mesurerSouffle();
+  jouerAvecDoigt();
   souffle(dt);
   temps();
   minuteur(dt);
@@ -522,7 +611,8 @@ void Compagnon::maj(const Entree &e) {
     if (p >= 1) prochainClin = t + (cerveau.hasard(6) ? 2200 + cerveau.hasard(3500) : 160);  // parfois deux fois
     else yeux = fabsf(2 * p - 1);
   }
-  const bool suit = e.touche && page == PAGE_VISAGE;
+  if (doigt.surYeux) yeux = 0;
+  const bool suit = e.touche && page == PAGE_VISAGE && !doigt.etire && !doigt.surYeux && !doigt.prisEnCharge;
   const float k = 1 - expf(-float(dt) / 90);
   regardX += k * ((suit ? (e.x - TAILLE / 2) * .09f : 0) - regardX);
   regardY += k * ((suit ? (e.y - TAILLE / 2) * .09f : 0) - regardY);

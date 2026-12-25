@@ -29,6 +29,7 @@ struct Comportement {
   uint8_t nbTapes = 0;
   uint32_t alea = 1, prochaineMimique = 0, finMimique = 0;
   Image mimique = IMG_SOURIRE, dernierRire = IMG_SOURIRE;
+  bool berce = false;  // endormie par une longue caresse : attend que le doigt se lève
   bool presse = false, bouge = false, enAttente = false, maintenanceDemandee = false;
   int x0 = 0, y0 = 0, xp = 0, yp = 0;
   float chemin = 0;

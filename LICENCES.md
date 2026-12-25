@@ -13,7 +13,7 @@
 Les données météo viennent d'[Open-Meteo](https://open-meteo.com/) (CC BY 4.0).
 
 Certains fichiers de ces bibliothèques ont leur propre licence, indiquée dans leur en-tête : par exemple BSD 3 clauses pour
-les pilotes Bosch de SensorLib, ou la licence d'Unifont pour certaines polices de GFX.
+les pilotes Bosch de SensorLib, ou SIL OFL 1.1 et GPL pour la police Unifont de GFX. Le programme n'utilise pas Unifont.
 
 ## Personnage
 

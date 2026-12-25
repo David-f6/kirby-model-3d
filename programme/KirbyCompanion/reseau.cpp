@@ -12,6 +12,14 @@ static bool voulu = false, otaPret = false;
 static Meteo meteo;
 static SemaphoreHandle_t verrou = nullptr;
 
+// Suivi des coupures, pour le diagnostic
+static volatile uint32_t coupures = 0;
+static volatile int raison = 0;
+static bool etaitConnecte = false;
+static uint32_t perduA = 0;
+
+EtatWifi etatWifi() { return {wifiConnecte() ? WiFi.RSSI() : 0, WiFi.channel(), coupures, raison}; }
+
 bool wifiConnecte() { return voulu && WiFi.status() == WL_CONNECTED; }
 
 // ---------- Heure ----------
@@ -157,12 +165,26 @@ void demarrerReseau(const Acces &a, const Config &c) {
   WiFi.mode(WIFI_STA);
   WiFi.setHostname("figurine");
   WiFi.setAutoReconnect(true);
+  WiFi.setSleep(false);  // alimentée par USB : la radio reste éveillée, la liaison tient mieux
+  WiFi.setScanMethod(WIFI_ALL_CHANNEL_SCAN);  // s'il y a plusieurs bornes du même nom, prendre la plus forte
+  WiFi.setSortMethod(WIFI_CONNECT_AP_BY_SIGNAL);
+  WiFi.onEvent([](arduino_event_id_t, arduino_event_info_t info) {
+    if (etaitConnecte) coupures = coupures + 1;
+    etaitConnecte = false;
+    raison = info.wifi_sta_disconnected.reason;
+  }, ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
+  WiFi.onEvent([](arduino_event_id_t, arduino_event_info_t) { etaitConnecte = true; }, ARDUINO_EVENT_WIFI_STA_GOT_IP);
   WiFi.begin(a.ssid.c_str(), a.motDePasse.c_str());
   configTzTime("CET-1CEST,M3.5.0,M10.5.0/3", "fr.pool.ntp.org", "pool.ntp.org");
   if (ville.length()) xTaskCreatePinnedToCore(tacheMeteo, "meteo", 10240, nullptr, 1, nullptr, 1);
 }
 
 void gererReseau() {
+  if (voulu) {  // la reconnexion automatique abandonne parfois : relancer au bout de 20 s
+    const uint32_t t = millis();
+    if (WiFi.status() == WL_CONNECTED) perduA = t;
+    else if (t - perduA > 20000) perduA = t, WiFi.reconnect();
+  }
   if (!wifiConnecte() || motOta.length() < 8) return;
   if (!otaPret) {
     ArduinoOTA.setHostname("kirby-robot");
