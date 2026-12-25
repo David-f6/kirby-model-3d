@@ -331,7 +331,7 @@ void dessinerReglages(Toile &g, const EcranReglages &e) {
   }
   g.texte(C, 34, "Réglages", MOYENNE, ROSE);
   g.texte(C, 80, "Scanne avec ton téléphone", PETITE, CREME);
-  if (e.coteQr) {
+  if (e.coteQr && e.module) {
     const int m = 192 / (e.coteQr + 4), cote = m * e.coteQr, x0 = C - cote / 2, y0 = 216 - cote / 2;
     g.rectangle(x0 - 2 * m, y0 - 2 * m, cote + 4 * m, cote + 4 * m, 8, BLANC);
     for (int y = 0; y < e.coteQr; ++y)
