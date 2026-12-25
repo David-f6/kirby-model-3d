@@ -13,6 +13,7 @@ void Compagnon::demarrer(uint32_t maintenant, uint32_t graine) {
   jeux.demarrer(graine * 2654435761u);
   imagePrecedente = cerveau.image;
   luminosite = config.luminosite;
+  if (config.nuitAuto) config.nuitChoisie = 0;  // le choix d'un soir ne survit pas à un débranchement
   prochainRappel = maintenant + config.rappelMin * 60000UL;
   prochainMotDoux = maintenant + DELAI_MOT_DOUX;
   prochaineQuestion = maintenant + DELAI_QUESTION;
@@ -229,8 +230,28 @@ void Compagnon::jouerAvecDoigt() {
 
 // ---------- Gestes ----------
 
+// Écran Nuit : gros bouton (cette nuit seulement si l'horaire est suivi) et, dessous, suivre ou non l'horaire.
+void Compagnon::toucherNuit() {
+  if (hypotf(x0 - TAILLE / 2, y0 - 190) < 95) {
+    nuit = !nuit;
+    config.nuitChoisie = config.nuitAuto && nuit == nuitPrevue ? 0 : nuit ? 1 : 2;
+  } else if (y0 > 315 && y0 < 390) {
+    config.nuitAuto = !config.nuitAuto;
+    config.nuitChoisie = !config.nuitAuto && nuit ? 1 : 0;  // sans horaire, rester comme maintenant
+    jouer(SON_POP);
+    sauverConfig = true;
+    return;
+  } else {
+    return;
+  }
+  bonneNuit = nuit;  // un dernier petit son avant le silence
+  jouer(nuit ? SON_DODO : SON_REVEIL);
+  sauverConfig = true;
+}
+
 void Compagnon::tape() {
   switch (page) {
+    case PAGE_NUIT: toucherNuit(); break;
     case PAGE_MINUTEUR:
       minuteurMarche = !minuteurMarche;
       jouer(minuteurMarche ? SON_NOTIF : SON_BOOP);
@@ -406,10 +427,15 @@ void Compagnon::mouvement(Mouvement m) {
 
 void Compagnon::temps() {
   const Heure &h = entree.heure;
-  nuit = false;
+  bool prevue = false;
   if (h.valide) {
     const int d = config.nuitDebut, f = config.nuitFin;
-    nuit = d < f ? h.h >= d && h.h < f : d > f && (h.h >= d || h.h < f);
+    prevue = config.nuitAuto && (d < f ? h.h >= d && h.h < f : d > f && (h.h >= d || h.h < f));
+    if (config.nuitAuto && nuitConnue && prevue != nuitPrevue && config.nuitChoisie) {
+      config.nuitChoisie = 0;  // l'horaire reprend la main au changement suivant
+      sauverConfig = true;
+    }
+    nuitConnue = config.nuitAuto;
     fete = config.annivMois && h.mois == config.annivMois && h.jour == config.annivJour;
     jeux.prefere = Plat(uint32_t(h.jourAbsolu) * 5 % NB_PLATS);  // change chaque jour
     neige = config.saisons && h.mois == 12 && h.jour >= 15;
@@ -430,6 +456,8 @@ void Compagnon::temps() {
       prochaineSonnerie = t + 1800;
     }
   }
+  nuitPrevue = prevue;
+  nuit = config.nuitChoisie ? config.nuitChoisie == 1 : prevue;
   if (alarme && atteint(t, prochaineSonnerie)) {
     jouer(SON_ALARME);
     prochaineSonnerie = t + 1800;
@@ -623,5 +651,6 @@ void Compagnon::maj(const Entree &e) {
   if (cerveau.etat == STATE_SLEEP && page == PAGE_VISAGE) lum = nuit ? 8 : 25;
   if (alarme) lum = 255;
   luminosite = lum;
-  if (nuit && !alarme) son = SON_AUCUN;
+  if (nuit && !alarme && !bonneNuit) son = SON_AUCUN;
+  bonneNuit = false;
 }

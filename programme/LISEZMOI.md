@@ -23,7 +23,7 @@ Si la carte n'est pas détectée : maintiens BOOT, branche l'USB, puis relâche 
 ## Utilisation
 
 Glisse le doigt à gauche ou à droite pour changer d'écran : visage, horloge, météo, minuteur, messages, jeux, nous,
-et Spotify s'il est activé dans les réglages.
+Spotify s'il est activé dans les réglages, et nuit.
 
 | Geste sur le visage | Réaction |
 | --- | --- |
@@ -50,6 +50,9 @@ et Spotify s'il est activé dans les réglages.
 - **Dés** : secoue ou touche pour lancer. Glisse vers le haut pour passer à deux dés.
 - **Musique** : joue avec les ronds. Après quatre notes et un silence, elle rejoue ta mélodie.
 - **Petites questions** : de temps en temps, elle en pose une, avec deux réponses à toucher. Elle n'en pose pas la nuit ni pendant le minuteur.
+- **Nuit** : depuis le visage, glisse vers la droite. Le gros bouton active ou coupe le mode nuit (sons coupés sauf le réveil, écran tamisé).
+  Avec « Auto », l'horaire (23 h à 7 h par défaut, à changer dans les réglages) reprend la main au changement suivant. Sans « Auto », seul
+  le bouton compte. Une petite lune en haut du visage rappelle que les sons sont coupés.
 - Dans une activité, la flèche en bas ou un glissement sur le côté ramène au menu.
 - **Nous** : compte les câlins et les jours passés ensemble.
 - **Sans WiFi** : visages, sons, souffle, mouvements, minuteur, messages, repas et jeux fonctionnent. L'heure, la météo, le réveil, la nuit,
@@ -124,6 +127,7 @@ Moniteur série à 115200 bauds. Commandes : `A` à `P` (majuscules) pour les 16
 - Version suivante, contre la chaleur : cadence, vitesse du processeur et luminosité réduites quand personne ne la touche, radio WiFi
   en veille entre deux messages, et refroidissement automatique au-dessus de 70 °C dans la puce (seuils dans `config.h`).
   Installée le 26 décembre 2026 : puce à 41,6 °C au repos avec les économies, 54,4 °C sans (coque ouverte). À remesurer coque fermée.
-- Reste à vérifier : la rallonge USB-C transmet-elle les données ?
+- Rallonge USB-C : elle transmet les données, vérifié en programmant à travers elle.
+- Ensuite : écran « Nuit » et silence de 64 ms avant un son, pour que l'ampli ne mange pas les sons courts.
 
 Police Fredoka : licence SIL OFL 1.1 (`outils/OFL.txt`). Réglage du micro repris du pilote `es7210` d'Espressif, licence Apache 2.0. Pilote `es8311` : Espressif, licence Apache 2.0, repris du dépôt Waveshare.

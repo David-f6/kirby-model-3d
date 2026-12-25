@@ -82,8 +82,12 @@ static void tacheAudio(void *) {
     // Avec le micro, la lecture donne le rythme (16 ms). Sans micro, on dort en attendant un son.
     const bool repos = !synthe.actif() && silence <= 0;
     if (xQueueReceive(fileSons, &s, repos && !microOk ? portMAX_DELAY : 0) == pdTRUE) {
+      if (!synthe.actif() && silence <= 0) {  // l'ampli était coupé : il lui faut un instant, sinon il mange les sons courts
+        digitalWrite(AMPLI, HIGH);
+        memset(bloc, 0, sizeof bloc);
+        for (int i = 0; i < 4; ++i) i2s.write((uint8_t *)bloc, sizeof bloc);  // 64 ms de silence
+      }
       synthe.jouer(s);
-      digitalWrite(AMPLI, HIGH);
       silence = 20;  // environ 0,3 s de zéros avant de couper l'ampli (pas de souffle)
     }
     if (synthe.actif() || silence > 0) {
@@ -161,7 +165,7 @@ static void diagnostic() {
   Serial.printf("Accelerometre : %s (%.2f %.2f %.2f)\n", ok(imuOk), x, y, z);
   Serial.printf("WiFi : %s | Heure : %s | Meteo : %s\n", acces.ssid.isEmpty() ? "non regle" : wifiConnecte() ? "connecte" : "non connecte",
                 lireHeure().valide ? "OK" : "-", lireMeteo().valide ? "OK" : "-");
-  static const char *const PAGES[NB_PAGES] = {"visage", "horloge", "meteo", "minuteur", "message", "jeux", "nous", "spotify"};
+  static const char *const PAGES[NB_PAGES] = {"visage", "horloge", "meteo", "minuteur", "message", "jeux", "nous", "spotify", "nuit"};
   static const char *const PHASES[] = {"eteint", "attend le WiFi", "compte a relier", "relie, rien en lecture", "relie, morceau recu"};
   static EtatSpotify spo;
   lireSpotify(spo);  // ni titre ni compte : seulement l'etat
