@@ -110,12 +110,13 @@ Ouvre le moniteur série à 115200 bauds. Le diagnostic doit afficher OK pour l'
 | --- | --- |
 | `A` à `P` (majuscules) | Affiche un des 16 visages |
 | `s` | Joue tous les sons |
-| `d` | Affiche le diagnostic, avec le signal WiFi, le nombre de coupures et la raison de la dernière |
+| `d` | Affiche le diagnostic, avec la température de la puce, le signal WiFi et les coupures |
 | `p` | Passe à l'écran suivant |
 | `j` | Passe à l'activité suivante |
 | `k` | Lance la boule ou les dés |
 | `q` | Pose une question |
 | `c` | Lance le réglage du souffle |
+| `t` | Coupe ou remet les économies d'énergie, pour comparer la température |
 | `v` | Affiche les mesures du micro pendant 20 secondes |
 | `m` | Ouvre les réglages |
 
@@ -223,6 +224,7 @@ sauf pendant une partie ou quand le minuteur tourne à l'écran.
 | La soulever | Elle est surprise |
 | La retourner | Elle grogne et grimace jusqu'à ce qu'on la redresse |
 | Toucher la bulle où elle pense à un plat | Le repas s'ouvre |
+| 30 secondes sans contact | L'écran baisse un peu sa lumière |
 | 70 secondes sans contact | Elle s'inquiète |
 | 2 minutes sans contact | Elle bâille, puis s'endort, baisse la lumière et affiche l'heure |
 | Garder le doigt immobile 8 secondes | Elle ouvre les réglages |
@@ -347,6 +349,8 @@ Recompile ensuite le programme.
 | Les sons grésillent | Baisse le volume : glisse vers le bas sur le visage. |
 | Aucun son la nuit | C'est normal de 23 h à 7 h. Change les heures sur la page de réglages. |
 | Elle réagit mal au souffle | Souffle 2 ou 3 secondes vers la prise USB, puis refais le [réglage du souffle](#souffle-micro-et-vie-privée). |
+| L'animation ralentit | C'est normal quand personne ne la touche : elle chauffe moins. Touche l'écran, elle redevient fluide. |
+| La coque devient chaude | Débranche-la et ouvre le capot. La température de la puce s'affiche avec `d` dans le moniteur série. |
 | Le WiFi se coupe | Elle se reconnecte seule. Branche-la à un ordinateur et tape `d` dans le moniteur série pour voir le signal et la raison de la coupure. |
 | Ni heure ni météo | Vérifie le WiFi (2,4 GHz seulement) et la ville sur la page de réglages. |
 | La figurine ne démarre qu'avec le bouton PWR | Règle-le avant de fermer : ce bouton ne sera plus accessible. |
@@ -404,10 +408,12 @@ stateDiagram-v2
 Les principaux choix techniques :
 
 - **Affichage par bandes :** l'image est calculée par bandes de 16 lignes, découpées en carreaux de 32 pixels, et seuls ceux qui ont changé sont envoyés.
-  Le tout premier programme affichait 13 images par seconde ; le visage en affiche maintenant 30 à 37, mesurées sur la carte le 25 décembre.
+  Le tout premier programme affichait 13 images par seconde ; le visage en affichait 30 à 37 le 25 décembre, avant les économies d'énergie.
 - **Travail réparti sur les deux cœurs :** l'envoi à l'écran, le son, la météo et Spotify ont chacun leur tâche FreeRTOS.
 - **Logique séparée du matériel :** les humeurs, les écrans, les jeux, les gestes, le souffle et les mouvements se testent sur PC.
-- **WiFi tenace :** la radio reste éveillée, et la connexion est relancée après 20 secondes de coupure.
+- **Moins de chaleur :** après 3 secondes sans contact, l'animation passe à environ 17 images par seconde et le processeur de 240 à 160 MHz, sauf pendant un jeu.
+  Endormie, elle affiche 10 images par seconde. Au-dessus de 70 °C dans la puce, elle ralentit et baisse sa lumière. Les seuils sont dans `config.h`.
+- **WiFi économe et tenace :** la radio dort entre deux messages. Après une coupure, elle reste éveillée jusqu'au prochain démarrage, et la connexion est relancée au bout de 20 secondes.
 - **Mémoire flash ménagée :** les réglages et les câlins sont enregistrés par lots.
 - **Retour en arrière :** si un programme reçu par WiFi plante dans ses 15 premières secondes, la carte doit reprendre l'ancien.
   Après trois plantages de suite, elle ouvre la page de réglages.
@@ -415,20 +421,23 @@ Les principaux choix techniques :
 
 ## État du projet
 
-Au 25 décembre 2026 :
+Au 26 décembre 2026 :
 
 **Vérifié**
 
 - [x] Modèle 3D de 80 mm terminé : les 5 pièces sont étanches, sans défaut de maillage
 - [x] Code compilé depuis ce dépôt : le résultat est identique à `mise-a-jour.bin`, à la date de compilation près
-- [x] Version finale installée sur la vraie carte par la page de réglages, sans câble
-- [x] Tous les écrans et jeux passés sans plantage, et deux programmations de suite sans toucher BOOT
+- [x] Dernière version installée sur la vraie carte par USB, sans toucher BOOT
+- [x] Mise à jour sans câble par la page de réglages, avec la version précédente
+- [x] Température de la puce au repos, coque ouverte : 41,6 °C avec les économies, 54,4 °C sans (mesure courte)
+- [x] Avec la version précédente : tous les écrans et jeux passés sans plantage, et deux programmations de suite sans toucher BOOT
 - [x] Heure, météo et Spotify (titre et pochette)
-- [x] WiFi mesuré pendant 9 min 40, sans aucune perte
+- [x] WiFi : 9 min 40 sans aucune perte avec la version précédente, et aucune coupure pendant les mesures de température
 
 **À vérifier**
 
 - [ ] Transfert de données à travers la rallonge USB-C, **avant de fermer la coque**
+- [ ] Température coque fermée : une heure de marche, **avec les vis seulement, avant de coller les pieds**
 - [ ] Souffle et secousses sur la vraie carte
 - [ ] Test de plusieurs heures
 - [ ] Pièces imprimées et figurine montée : le montage n'a été vérifié que sur le modèle 3D

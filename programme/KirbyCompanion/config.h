@@ -25,7 +25,15 @@ constexpr float SOUFFLE_MINI = 1200;   // volume minimal d'un souffle
 constexpr float SOUFFLE_GRAVE = .28f;  // part minimale de sons graves (la voix en a moins)
 
 // --- Comportement (millisecondes) ---
-constexpr uint32_t PERIODE_IMAGE = 20;         // 50 images/s au maximum
+constexpr uint32_t PERIODE_IMAGE = 20;         // 50 images/s au maximum, quand on joue avec elle
+constexpr uint32_t PERIODE_CALME = 50;         // environ 16 images/s quand personne ne la touche : elle chauffe moins
+constexpr uint32_t PERIODE_REPOS = 100;        // 10 images/s endormie, ou trop chaude
+constexpr uint32_t DELAI_CALME = 3000;         // sans doigt depuis ce temps : cadence calme
+constexpr uint32_t DELAI_TAMISE = 30000;       // puis l'écran baisse à LUMINOSITE_REPOS % du réglage
+constexpr int LUMINOSITE_REPOS = 65;
+constexpr uint32_t MHZ_JEU = 240, MHZ_CALME = 160;
+constexpr float PUCE_CHAUDE = 70, PUCE_REFROIDIE = 62;  // °C dans la puce (la coque en PLA ramollit vers 55 à 60 °C)
+constexpr int LUMINOSITE_CHAUDE = 90;          // luminosité maximale tant qu'elle est trop chaude
 constexpr uint32_t DUREE_CONTENT = 2500, DUREE_BOOP = 1000, DUREE_COLERE = 3000, DUREE_ETOURDI = 3500;
 constexpr uint32_t DELAI_ENNUI = 70000;        // prend un air inquiet
 constexpr uint32_t DELAI_SOMMEIL = 120000;     // bâille puis s'endort après 2 min sans contact
