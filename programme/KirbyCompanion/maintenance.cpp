@@ -120,6 +120,7 @@ static void envoyerPage(int code, const String &message) {
   h += nombre("Fin (heure, identique au début : pas de nuit)", "nf", c.nuitFin, 0, 23);
   h += coche("Neige en décembre", "saisons", c.saisons);
   h += coche("Réagir au souffle (le micro mesure seulement le volume, rien n'est enregistré)", "micro", c.micro);
+  h += coche("Régler le souffle : elle demandera de souffler", "souffle", c.souffleVolume == 1);
   h += "<label>Orientation de l'image<select name=rot>";
   for (int i = 0; i < 4; ++i)
     h += "<option value=" + String(i) + (i == c.rotation ? " selected>" : ">") + String(i * 90) + "°</option>";
@@ -184,6 +185,8 @@ static void recevoirReglages() {
   c.motsDoux = serveur.hasArg("doux");
   c.saisons = serveur.hasArg("saisons");
   c.micro = serveur.hasArg("micro");
+  if (serveur.hasArg("souffle")) c.souffleVolume = 1, c.souffleGraves = 0;
+  else if (c.souffleVolume == 1) c.souffleVolume = 0;
   c.spotify = serveur.hasArg("spotify");
   if (serveur.hasArg("oubli")) oublierSpotify();
   c.focusMin = entier("focus", 5, 90, c.focusMin);
@@ -284,7 +287,7 @@ void modeReglages(Compagnon &c, Acces &a, bool (*toucher)()) {
 
   const uint32_t debut = derniereActivite = millis();
   bool valide = false, relache = false;
-  uint32_t dernierDoigt = debut, prochaineLecture = 0;
+  uint32_t dernierDoigt = debut, debutDoigt = debut, prochaineLecture = 0;
   while (millis() - derniereActivite < DUREE_MAINTENANCE) {
     dns.processNextRequest();
     serveur.handleClient();
@@ -292,8 +295,12 @@ void modeReglages(Compagnon &c, Acces &a, bool (*toucher)()) {
     if (int32_t(t - prochaineLecture) >= 0) {
       prochaineLecture = t + 30;
       if (toucher()) {
-        if (relache) break;  // une nouvelle tape : quitter
+        if (t - dernierDoigt > 120) debutDoigt = t;
         dernierDoigt = t;
+        if (relache && t - debutDoigt >= 300) {  // appui franc : une lecture parasite ne suffit pas
+          Serial.println("Reglages : quittes par un appui");
+          break;
+        }
       } else if (t - dernierDoigt > 800) {
         relache = true;  // le doigt de l'appui long est bien parti
       }

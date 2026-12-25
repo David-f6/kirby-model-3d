@@ -1,7 +1,7 @@
 # Figurine à écran rond
 
 Un compagnon de bureau imprimé en 3D, dont le visage est un écran tactile rond piloté par un ESP32-S3.
-Il sourit, rit quand on le caresse, se fâche quand on l'embête et s'endort quand on l'oublie.
+Il sourit, rit quand on le chatouille, se fâche quand on l'embête et s'endort quand on l'oublie.
 Il donne aussi l'heure et la météo, aide à se concentrer, réclame à manger et propose des jeux.
 
 ![Rendu 3D de la figurine montée](docs/images/00-figurine-montee.png)
@@ -27,15 +27,15 @@ Il donne aussi l'heure et la météo, aide à se concentrer, réclame à manger 
 - **Un visage vivant :** 16 expressions animées, qui clignent des yeux et suivent le doigt du regard.
 - **Sept écrans :** visage, horloge, météo, minuteur, messages, jeux et souvenirs, plus un écran Spotify facultatif.
 - **Sept activités :** repas, boule à réponses, bulles, écho, réflexe, dés et musique.
-- **Sensible :** elle réagit au toucher, aux caresses, au souffle, et quand on la secoue, la soulève ou la retourne.
+- **Sensible :** elle réagit aux caresses, aux chatouilles, quand on lui étire la joue ou qu'on lui cache les yeux, et quand on la secoue, la soulève ou la retourne.
 - **Personnelle :** prénom, anniversaire, messages et réveil se règlent depuis un téléphone, sans application.
-- **Des sons originaux :** 26 petits sons synthétisés en direct par la carte, sans fichier audio.
+- **Des sons originaux :** 28 petits sons synthétisés en direct par la carte, sans fichier audio.
 - **Utile sans connexion :** le WiFi ne sert qu'à l'heure, à la météo et à ce qui dépend de la date.
 - **Compacte :** une boule de 80 mm, environ 107 × 86 × 80 mm avec les pieds et les bras.
 
 ![Les écrans de la figurine](docs/images/apercu-ecrans.png)
 
-![Les jeux, les repas, le souffle et Spotify](docs/images/apercu-jeux.png)
+![Les jeux, les repas, les gestes du doigt et Spotify](docs/images/apercu-jeux.png)
 
 *Aperçus dessinés sur PC, avec des données d'exemple.*
 
@@ -110,11 +110,12 @@ Ouvre le moniteur série à 115200 bauds. Le diagnostic doit afficher OK pour l'
 | --- | --- |
 | `A` à `P` (majuscules) | Affiche un des 16 visages |
 | `s` | Joue tous les sons |
-| `d` | Affiche le diagnostic |
+| `d` | Affiche le diagnostic, avec le signal WiFi, le nombre de coupures et la raison de la dernière |
 | `p` | Passe à l'écran suivant |
 | `j` | Passe à l'activité suivante |
 | `k` | Lance la boule ou les dés |
 | `q` | Pose une question |
+| `c` | Lance le réglage du souffle |
 | `v` | Affiche les mesures du micro pendant 20 secondes |
 | `m` | Ouvre les réglages |
 
@@ -207,15 +208,20 @@ sauf pendant une partie ou quand le minuteur tourne à l'écran.
 | Rien | Elle sourit et cligne des yeux, avec une mimique de temps en temps |
 | Toucher le centre | Elle est choquée |
 | Toucher le bord | Elle rit, fait un clin d'œil ou une tête folle, au hasard |
-| Caresser | Elle rit et ronronne |
-| Garder le doigt immobile 1 seconde | Elle gonfle les joues |
+| Caresser | Elle rit, ronronne et des petits cœurs montent. Fâchée, elle se laisse consoler |
+| Caresser pendant 9 secondes | Elle s'endort |
+| Frotter vite, avec de grands allers-retours | Son visage ondule, puis elle gonfle les joues et te souffle dessus |
+| Chatouiller, avec de petits allers-retours rapides | Elle rit et se tortille |
+| Pincer une joue et tirer lentement | La joue s'étire, puis rebondit quand tu la lâches |
+| Garder le doigt sur ses yeux | Elle les ferme, puis fait « coucou » quand tu l'enlèves |
+| Tourner autour du visage, un peu plus d'un tour | Elle est étourdie |
+| Garder le doigt immobile 1 seconde, ailleurs que sur les yeux | Elle gonfle les joues |
 | 5 tapes rapides | Elle se fâche, puis grimace à chaque nouvelle tape |
 | 5 tapes rapides de plus, tant qu'elle est fâchée | Elle est étourdie |
 | Glisser vers le haut ou le bas | Le volume monte ou baisse |
 | La secouer | Elle est étourdie |
 | La soulever | Elle est surprise |
 | La retourner | Elle grogne et grimace jusqu'à ce qu'on la redresse |
-| Souffler dessus | Elle plisse les yeux ; après un long souffle, elle souffle à son tour |
 | Toucher la bulle où elle pense à un plat | Le repas s'ouvre |
 | 70 secondes sans contact | Elle s'inquiète |
 | 2 minutes sans contact | Elle bâille, puis s'endort, baisse la lumière et affiche l'heure |
@@ -237,7 +243,7 @@ sauf pendant une partie ou quand le minuteur tourne à l'écran.
 | Activité | Comment jouer |
 | --- | --- |
 | Repas | Fais glisser un plat jusqu'à sa bouche. Son plat préféré change chaque jour. |
-| Boule | Pose une question à voix haute, puis secoue la figurine, souffle dessus ou touche l'écran. |
+| Boule | Pose une question à voix haute, puis secoue la figurine ou touche l'écran. |
 | Bulles | 30 secondes pour éclater les bulles : verte +1, dorée +3, piquante -2. |
 | Écho | Répète la suite de couleurs et de notes, de plus en plus longue. |
 | Réflexe | Touche l'écran dès qu'il devient vert. |
@@ -254,7 +260,7 @@ La flèche en bas de l'écran, ou un glissement sur le côté, ramène au menu.
 - Elle affiche parfois un message, sans bruit. Un rappel de pause peut aussi être activé.
 - Le réveil sonne pendant une minute au plus. Un contact sur l'écran l'arrête.
 - De 23 h à 7 h, elle est silencieuse et tamisée. Seul le réveil peut sonner.
-- Le jour de l'anniversaire, un gâteau apparaît : il faut souffler les bougies.
+- Le jour de l'anniversaire, elle le souhaite en musique au premier contact.
 - La neige tombe à partir du 15 décembre.
 
 L'heure, la météo, le réveil, le mode nuit, l'anniversaire et la neige ont besoin du WiFi. L'heure est perdue quand on débranche la figurine.
@@ -275,10 +281,10 @@ Si ton réseau manque dans la liste, il est peut-être en 5 GHz : la figurine ne
 | WiFi | Réseau (2,4 GHz), mot de passe, ville pour la météo |
 | Toi | Prénom, anniversaire, messages |
 | Réveil et pauses | Heure et jours du réveil, durées du minuteur, rappel de pause |
-| Écran et son | Volume, luminosité, heures de nuit, neige, réaction au souffle, orientation de l'image |
+| Écran et son | Volume, luminosité, heures de nuit, neige, réaction au souffle et son réglage, orientation de l'image |
 | Spotify | Afficher l'écran, oublier le compte relié |
 
-Pour quitter sans rien changer, touche l'écran. Sinon, elle redémarre seule après 10 minutes sans téléphone connecté.
+Pour quitter sans rien changer, appuie une seconde sur l'écran : une simple tape ne suffit pas. Sinon, elle redémarre seule après 10 minutes sans téléphone connecté.
 
 Ces réglages restent dans la carte : ils ne sont ni dans le code ni dans les fichiers `.bin`.
 La météo vient d'[Open-Meteo](https://open-meteo.com/), qui ne reçoit que la ville et ses coordonnées.
@@ -294,10 +300,16 @@ Il faut un compte Premium, et le WiFi doit être réglé.
 L'écran montre la pochette, le titre, l'artiste et l'album, avec les boutons précédent, pause et suivant. Spotify doit être ouvert sur un appareil.
 La figurine ne reçoit jamais le mot de passe Spotify, et l'autorisation est à renouveler environ tous les six mois.
 
-### Micro et vie privée
+### Souffle, micro et vie privée
 
-Le micro mesure seulement le volume et la part de sons graves, pour reconnaître un souffle. Rien n'est enregistré ni envoyé.
-Il se désactive sur la page de réglages. Pour changer sa sensibilité, ajuste `SOUFFLE_MINI` et `SOUFFLE_GRAVE` dans `config.h`.
+Souffler sur la figurine la fait plisser les yeux et lance la boule. C'est un bonus : tous les jeux et toutes les réactions s'obtiennent aussi sans souffler. Les deux micros sont au dos de la carte,
+de chaque côté de la prise USB-C, et la coque les étouffe. Pour régler le souffle une fois la figurine fermée :
+
+1. Sur la page de réglages, coche « Régler le souffle » et enregistre.
+2. Au redémarrage, touche « Allez ! » et attends en silence.
+3. Souffle longtemps vers la prise USB quand elle le demande.
+
+Le micro mesure seulement le volume et la part de sons graves. Rien n'est enregistré ni envoyé, et il se désactive sur la page de réglages.
 
 ### Installer une nouvelle version
 
@@ -330,11 +342,12 @@ Recompile ensuite le programme.
 | Une vis force beaucoup | Dévisse d'un tour, puis reprends. Au besoin, repasse le trou au foret de 2 mm. |
 | Le capot ne se ferme pas | Un câble est coincé : rouvre et range-le dans l'espace libre sous la carte. |
 | Aucun son | Vérifie que la fiche est sur SPK et bien enfoncée. |
-| L'ordinateur ne voit pas la carte | Essaie sans la rallonge. Si cela marche, change de rallonge. |
+| L'ordinateur ne voit pas la carte | Essaie un autre câble USB-C, puis sans la rallonge. Si cela marche seulement sans elle, change de rallonge. |
 | Le visage n'est pas droit | Change l'orientation sur la page de réglages. |
 | Les sons grésillent | Baisse le volume : glisse vers le bas sur le visage. |
 | Aucun son la nuit | C'est normal de 23 h à 7 h. Change les heures sur la page de réglages. |
-| Elle réagit mal au souffle | Souffle 2 ou 3 secondes, à 10 ou 15 cm. Sinon, ajuste la sensibilité dans `config.h`. |
+| Elle réagit mal au souffle | Souffle 2 ou 3 secondes vers la prise USB, puis refais le [réglage du souffle](#souffle-micro-et-vie-privée). |
+| Le WiFi se coupe | Elle se reconnecte seule. Branche-la à un ordinateur et tape `d` dans le moniteur série pour voir le signal et la raison de la coupure. |
 | Ni heure ni météo | Vérifie le WiFi (2,4 GHz seulement) et la ville sur la page de réglages. |
 | La figurine ne démarre qu'avec le bouton PWR | Règle-le avant de fermer : ce bouton ne sera plus accessible. |
 
@@ -359,7 +372,10 @@ stateDiagram-v2
     Fache --> Etourdi : 5 tapes de plus
     Fache --> Repos : 3 s
     Etourdi --> Repos : 3,5 s
+    Repos --> Etourdi : tour du visage
+    Fache --> Content : caresse
     Repos --> Baille : 2 min sans contact
+    Content --> Baille : 9 s de caresse
     Baille --> Dort : 2 s
     Dort --> Content : contact
 ```
@@ -369,7 +385,8 @@ stateDiagram-v2
 | Fichier | Rôle |
 | --- | --- |
 | `KirbyCompanion.ino` | Démarrage, boucle principale, capteurs, audio et moniteur série |
-| `comportement.cpp` | Humeurs et réactions au toucher |
+| `comportement.cpp` | Humeurs, tapes et caresses |
+| `doigt.cpp` | Gestes sur le visage : frotter, chatouiller, étirer une joue, cacher les yeux, tourner |
 | `compagnon.cpp` | Écrans, gestes, minuteur, réveil, messages, questions, souffle et jeu des bulles |
 | `jeux.cpp` | Repas, boule, écho, réflexe, dés et musique |
 | `souffle.cpp`, `micro.cpp` | Réglage du micro et détection du souffle |
@@ -386,10 +403,11 @@ stateDiagram-v2
 
 Les principaux choix techniques :
 
-- **Affichage par bandes :** l'image est calculée par bandes de 16 lignes, et seules celles qui ont changé sont envoyées.
-  La figurine est ainsi passée de 13 à environ 47 images par seconde, ou 18 quand la neige fait redessiner tout l'écran.
+- **Affichage par bandes :** l'image est calculée par bandes de 16 lignes, découpées en carreaux de 32 pixels, et seuls ceux qui ont changé sont envoyés.
+  Le tout premier programme affichait 13 images par seconde ; le visage en affiche maintenant 30 à 37, mesurées sur la carte le 25 décembre.
 - **Travail réparti sur les deux cœurs :** l'envoi à l'écran, le son, la météo et Spotify ont chacun leur tâche FreeRTOS.
-- **Logique séparée du matériel :** les humeurs, les écrans, les jeux, le souffle et les mouvements se testent sur PC.
+- **Logique séparée du matériel :** les humeurs, les écrans, les jeux, les gestes, le souffle et les mouvements se testent sur PC.
+- **WiFi tenace :** la radio reste éveillée, et la connexion est relancée après 20 secondes de coupure.
 - **Mémoire flash ménagée :** les réglages et les câlins sont enregistrés par lots.
 - **Retour en arrière :** si un programme reçu par WiFi plante dans ses 15 premières secondes, la carte doit reprendre l'ancien.
   Après trois plantages de suite, elle ouvre la page de réglages.
@@ -399,13 +417,20 @@ Les principaux choix techniques :
 
 Au 25 décembre 2026 :
 
-- [x] Modèle 3D de 80 mm terminé
-- [x] Version 3 installée sur la vraie carte : tous les écrans, jeux et sons essayés pendant plus de 7 minutes, sans plantage
-- [x] Redémarrage en boucle sur le visage et plantage de l'écran de réglages corrigés
-- [x] Connexion au WiFi
-- [ ] Souffle, secousses, météo et liaison Spotify à confirmer sur la vraie carte
+**Vérifié**
+
+- [x] Modèle 3D de 80 mm terminé : les 5 pièces sont étanches, sans défaut de maillage
+- [x] Code compilé depuis ce dépôt : le résultat est identique à `mise-a-jour.bin`, à la date de compilation près
+- [x] Version finale installée sur la vraie carte par la page de réglages, sans câble
+- [x] Tous les écrans et jeux passés sans plantage, et deux programmations de suite sans toucher BOOT
+- [x] Heure, météo et Spotify (titre et pochette)
+- [x] WiFi mesuré pendant 9 min 40, sans aucune perte
+
+**À vérifier**
+
+- [ ] Transfert de données à travers la rallonge USB-C, **avant de fermer la coque**
+- [ ] Souffle et secousses sur la vraie carte
 - [ ] Test de plusieurs heures
-- [ ] Affichage plus fluide quand il neige, en préparation
 - [ ] Pièces imprimées et figurine montée : le montage n'a été vérifié que sur le modèle 3D
 
 ## Licences et droits

@@ -1,6 +1,7 @@
 // Cerveau du compagnon : écrans, gestes, minuteur, réveil, messages, mini-jeu. Testable sur PC.
 #pragma once
 #include "comportement.h"
+#include "doigt.h"
 #include "donnees.h"
 #include "jeux.h"
 
@@ -12,6 +13,8 @@ struct Entree {
   Heure heure;
   Meteo meteo;
   float souffle = 0;                       // 0 : rien, 1 : très fort
+  bool micro = false;                      // le micro répond
+  float volume = 0, graves = 0;            // mesures brutes du micro, pour régler le souffle
   const EtatSpotify *spotify = nullptr;
 };
 
@@ -56,12 +59,16 @@ class Compagnon {
   float vent = 0;                 // souffle lissé
   uint32_t souffleRetour = 0;     // elle souffle à son tour depuis cet instant
   const Question *question = nullptr;
-  bool bougies = false;           // gâteau d'anniversaire à souffler
+  Doigt doigt;                    // gestes du doigt sur le visage
+  bool ventDoigt = false;         // le visage ondule sous le doigt, pas sous un souffle
+  uint32_t coeursJusqua = 0;      // petits cœurs pendant une caresse
   bool faim() const { return souvenirs.satiete < 15; }
   bool bulleFaim() const {
     return page == PAGE_VISAGE && faim() && !nuit && !question && !alerte[0] && cerveau.etat == STATE_IDLE;
   }
   void poserQuestion();
+  void reglerSouffle();           // demande un vrai souffle et règle les seuils dessus
+  bool reglageEnCours() const { return reglage != 0; }
   bool pageVisible(int p) const { return p != PAGE_SPOTIFY || config.spotify; }
 
   bool minuteurMarche = false, minuteurPause = false;  // pause : phase de repos
@@ -92,6 +99,8 @@ class Compagnon {
   void glisse(int dx, int dy);
   void mouvement(Mouvement m);
   void souffle(uint32_t dt);
+  void mesurerSouffle();
+  void jouerAvecDoigt();
   void repondre(bool a);
   void temps();
   void minuteur(uint32_t dt);
@@ -101,9 +110,14 @@ class Compagnon {
   void choisirMessage();
   void jouer(Son s) { if (s != SON_AUCUN) son = s; }
 
-  uint32_t finQuestion = 0, prochaineQuestion = 0, dernierFaim = 0, prochainCreux = 0, dureeVent = 0;
+  uint32_t finQuestion = 0, prochaineQuestion = 0, dernierFaim = 0, prochainCreux = 0, dureeVent = 0, prochainRire = 0;
+  uint8_t reglage = 0;                     // 1 : écoute du calme, 2 : attend un souffle
+  uint32_t debutReglage = 0, prochaineProposition = 0;
+  float calme = 0, meilleurVolume = 0, meilleursGraves = 0;
+  float volumes[8] = {}, graves[8] = {};   // dernières mesures : un souffle dure, un choc non
+  uint8_t nbMesures = 0;
+  bool reglagePropose = false;
   int derniereQuestion = -1;
-  int32_t jourBougies = -1;
   uint32_t tPrecedent = 0, derniereAction = 0, finAlerte = 0, prochaineSonnerie = 0;
   bool presse = false, ignorerAppui = false, aBouge = false;
   uint32_t debutAppui = 0, vuEn = 0;

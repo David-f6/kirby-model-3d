@@ -32,6 +32,7 @@ constexpr uint32_t DELAI_SOMMEIL = 120000;     // bâille puis s'endort après 2
 constexpr uint32_t DUREE_BAILLEMENT = 2000;
 constexpr uint32_t APPUI_REACTION = 110;       // temps pour distinguer une tape d'un glissement
 constexpr uint32_t APPUI_JOUES = 1000;         // doigt immobile : joues gonflées
+constexpr uint32_t CARESSE_DODO = 9000;        // une longue caresse l'endort
 constexpr uint32_t APPUI_ANNEAU = 3000;        // l'anneau de progression apparaît
 constexpr uint32_t APPUI_MAINTENANCE = 8000;   // doigt immobile : page de réglages
 constexpr uint32_t DUREE_MAINTENANCE = 600000; // retour automatique après 10 min

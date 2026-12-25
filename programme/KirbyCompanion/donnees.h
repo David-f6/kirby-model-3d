@@ -24,6 +24,7 @@ struct Config {
   uint8_t luminosite = 170, volume = 70, rotation = 0;
   uint8_t saisons = 1, motsDoux = 1;
   uint8_t micro = 1, spotify = 0;
+  uint8_t souffleVolume = 0, souffleGraves = 0;  // mesurés avec un vrai souffle : volume / 16 et % ; 0 : seuils de config.h, 1 : à régler
 };
 
 struct Souvenirs {  // ce que la figurine retient d'elle-même
