@@ -2,7 +2,7 @@
 #include "config.h"
 #include <math.h>
 
-// Un pas = un glissement de f0 à f1 (Hz) pendant ms. tremolo en Hz, grain = harmoniques (0..1).
+// Un pas = un glissement de f0 à f1 (Hz) pendant ms. tremolo en Hz, grain = harmoniques (0..1), 2 = souffle.
 struct Pas { uint16_t f0, f1, ms; float volume, tremolo, grain; };
 
 // ms == 0 termine la séquence ; volume == 0 fait un silence.
@@ -30,9 +30,24 @@ static const Pas FETE[]    = {{520, 700, 120, .7f, 0, .3f}, {0, 0, 40, 0, 0, 0},
                               {0, 0, 40, 0, 0, 0}, {740, 1000, 120, .8f, 0, .3f}, {0, 0, 90, 0, 0, 0},
                               {1000, 760, 160, .7f, 0, .3f}, {760, 1320, 420, .8f, 12, .3f}, {}};
 static const Pas PAGE_[]   = {{900, 1020, 28, .3f, 0, 0}, {}};
+static const Pas ROULE[]   = {{190, 300, 90, .6f, 0, .7f}, {0, 0, 45, 0, 0, 0}, {240, 340, 90, .6f, 0, .7f}, {0, 0, 60, 0, 0, 0},
+                              {210, 280, 80, .5f, 0, .7f}, {0, 0, 90, 0, 0, 0}, {180, 240, 80, .4f, 0, .7f}, {}};
+static const Pas CROQUE[]  = {{900, 500, 60, .7f, 0, 2}, {0, 0, 90, 0, 0, 0}, {800, 450, 60, .6f, 0, 2}, {0, 0, 110, 0, 0, 0},
+                              {850, 480, 60, .6f, 0, 2}, {0, 0, 110, 0, 0, 0}, {700, 420, 60, .5f, 0, 2}, {}};
+static const Pas SOUFFLE[] = {{300, 1400, 350, .7f, 0, 2}, {1400, 500, 650, .7f, 0, 2}, {}};
+// Gamme de cinq notes : tout ce qu'on joue au hasard sonne juste.
+static const Pas NOTE0[]   = {{330, 330, 260, .7f, 0, .25f}, {}};
+static const Pas NOTE1[]   = {{370, 370, 260, .7f, 0, .25f}, {}};
+static const Pas NOTE2[]   = {{440, 440, 260, .7f, 0, .25f}, {}};
+static const Pas NOTE3[]   = {{495, 495, 260, .7f, 0, .25f}, {}};
+static const Pas NOTE4[]   = {{587, 587, 260, .7f, 0, .25f}, {}};
+static const Pas NOTE5[]   = {{659, 659, 260, .7f, 0, .25f}, {}};
+static const Pas NOTE6[]   = {{740, 740, 260, .7f, 0, .25f}, {}};
+static const Pas NOTE7[]   = {{880, 880, 260, .7f, 0, .25f}, {}};
 
 static const Pas *const TABLE[NB_SONS] = {nullptr, BONJOUR, CONTENT, BOOP, RONRON, GROGNE, DODO, REVEIL,
-                                          ETOURDI, POP, RATE, GAGNE, NOTIF, ALARME, FETE, PAGE_};
+                                          ETOURDI, POP, RATE, GAGNE, NOTIF, ALARME, FETE, PAGE_, ROULE, CROQUE, SOUFFLE,
+                                          NOTE0, NOTE1, NOTE2, NOTE3, NOTE4, NOTE5, NOTE6, NOTE7};
 
 void Synthe::jouer(Son s) {
   pas = s < NB_SONS ? TABLE[s] : nullptr;
@@ -49,8 +64,16 @@ int16_t Synthe::echantillon() {
   phase += (pas->f0 + (pas->f1 - pas->f0) * t) / FREQ_AUDIO;
   if (phase >= 1) phase -= 1;
   const float a = DEUX_PI * phase;
-  float v = sinf(a) + pas->grain * (0.5f * sinf(2 * a) + 0.33f * sinf(3 * a));
-  v /= 1 + 0.83f * pas->grain;
+  float v;
+  if (pas->grain >= 2) {  // bruit filtré autour de la fréquence
+    alea = alea * 1664525u + 1013904223u;
+    bruit += fminf(1, DEUX_PI * (pas->f0 + (pas->f1 - pas->f0) * t) / FREQ_AUDIO) * (int32_t(alea) / 2147483648.0f - bruit);
+    v = bruit * 1.6f;
+    v = fmaxf(-1, fminf(1, v));
+  } else {
+    v = sinf(a) + pas->grain * (0.5f * sinf(2 * a) + 0.33f * sinf(3 * a));
+    v /= 1 + 0.83f * pas->grain;
+  }
   if (pas->tremolo > 0) v *= 0.65f + 0.35f * sinf(DEUX_PI * pas->tremolo * n / FREQ_AUDIO);
 
   // 8 ms d'attaque et 25 ms de chute : pas de claquement entre deux pas

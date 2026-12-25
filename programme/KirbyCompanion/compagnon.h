@@ -2,6 +2,7 @@
 #pragma once
 #include "comportement.h"
 #include "donnees.h"
+#include "jeux.h"
 
 struct Entree {
   uint32_t t = 0;
@@ -10,12 +11,20 @@ struct Entree {
   Mouvement mouvement = MVT_AUCUN;
   Heure heure;
   Meteo meteo;
+  float souffle = 0;                       // 0 : rien, 1 : très fort
+  const EtatSpotify *spotify = nullptr;
 };
 
 struct Bulle {
   float x = 0, y = 0, r = 0, vitesse = 0;
   uint8_t type = 0;       // 0 : normale (+1), 1 : dorée (+3), 2 : piquante (-2)
   uint32_t eclatee = 0;   // instant de l'éclatement, 0 : intacte
+};
+
+struct Question {
+  const char *texte, *a, *b, *reponseA, *reponseB;
+  Image visageA, visageB;
+  Activite suiteA;  // activité ouverte par la première réponse, ACT_MENU : aucune
 };
 
 class Compagnon {
@@ -27,6 +36,7 @@ class Compagnon {
   Son son = SON_AUCUN;
   uint8_t luminosite = 170;
   bool maintenance = false, sauverConfig = false, sauverSouvenirs = false, volumeChange = false;
+  CommandeSpotify commande = SPO_RIEN;
 
   // --- État lu par le dessin ---
   uint32_t t = 0;
@@ -43,11 +53,23 @@ class Compagnon {
   int jaugeValeur = 0;
   bool nuit = false, fete = false, neige = false;
 
+  float vent = 0;                 // souffle lissé
+  uint32_t souffleRetour = 0;     // elle souffle à son tour depuis cet instant
+  const Question *question = nullptr;
+  bool bougies = false;           // gâteau d'anniversaire à souffler
+  bool faim() const { return souvenirs.satiete < 15; }
+  bool bulleFaim() const {
+    return page == PAGE_VISAGE && faim() && !nuit && !question && !alerte[0] && cerveau.etat == STATE_IDLE;
+  }
+  void poserQuestion();
+  bool pageVisible(int p) const { return p != PAGE_SPOTIFY || config.spotify; }
+
   bool minuteurMarche = false, minuteurPause = false;  // pause : phase de repos
   uint32_t minuteurReste = 0, minuteurTotal = 1;
 
   char message[200] = "";
 
+  Jeux jeux;  // menu et activités de la page de jeux
   enum { JEU_ACCUEIL, JEU_PARTIE, JEU_FIN } jeu = JEU_ACCUEIL;
   static constexpr int NB_BULLES = 6;
   Bulle bulles[NB_BULLES];
@@ -64,8 +86,13 @@ class Compagnon {
  private:
   void gestes();
   void tape();
+  bool enPartie() const {
+    return page == PAGE_JEU && (jeux.act == ACT_BULLES ? jeu == JEU_PARTIE : jeux.actif());
+  }
   void glisse(int dx, int dy);
   void mouvement(Mouvement m);
+  void souffle(uint32_t dt);
+  void repondre(bool a);
   void temps();
   void minuteur(uint32_t dt);
   void jouerJeu(uint32_t dt);
@@ -74,6 +101,9 @@ class Compagnon {
   void choisirMessage();
   void jouer(Son s) { if (s != SON_AUCUN) son = s; }
 
+  uint32_t finQuestion = 0, prochaineQuestion = 0, dernierFaim = 0, prochainCreux = 0, dureeVent = 0;
+  int derniereQuestion = -1;
+  int32_t jourBougies = -1;
   uint32_t tPrecedent = 0, derniereAction = 0, finAlerte = 0, prochaineSonnerie = 0;
   bool presse = false, ignorerAppui = false, aBouge = false;
   uint32_t debutAppui = 0, vuEn = 0;

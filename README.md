@@ -2,7 +2,7 @@
 
 Un compagnon de bureau imprimé en 3D, dont le visage est un écran tactile rond piloté par un ESP32-S3.
 Il sourit, rit quand on le caresse, se fâche quand on l'embête et s'endort quand on l'oublie.
-Il donne aussi l'heure et la météo, aide à se concentrer et propose un petit jeu.
+Il donne aussi l'heure et la météo, aide à se concentrer, réclame à manger et propose des jeux.
 
 ![Rendu 3D de la figurine montée](docs/images/00-figurine-montee.png)
 
@@ -25,16 +25,19 @@ Il donne aussi l'heure et la météo, aide à se concentrer et propose un petit 
 ## Présentation
 
 - **Un visage vivant :** 16 expressions animées, qui clignent des yeux et suivent le doigt du regard.
-- **Sept écrans :** visage, horloge, météo, minuteur, messages, jeu et souvenirs.
-- **Sensible :** elle réagit au toucher, aux caresses, et quand on la secoue, la soulève ou la retourne.
+- **Sept écrans :** visage, horloge, météo, minuteur, messages, jeux et souvenirs, plus un écran Spotify facultatif.
+- **Sept activités :** repas, boule à réponses, bulles, écho, réflexe, dés et musique.
+- **Sensible :** elle réagit au toucher, aux caresses, au souffle, et quand on la secoue, la soulève ou la retourne.
 - **Personnelle :** prénom, anniversaire, messages et réveil se règlent depuis un téléphone, sans application.
-- **Des sons originaux :** 15 petits sons synthétisés en direct par la carte, sans fichier audio.
+- **Des sons originaux :** 26 petits sons synthétisés en direct par la carte, sans fichier audio.
 - **Utile sans connexion :** le WiFi ne sert qu'à l'heure, à la météo et à ce qui dépend de la date.
 - **Compacte :** une boule de 80 mm, environ 107 × 86 × 80 mm avec les pieds et les bras.
 
 ![Les écrans de la figurine](docs/images/apercu-ecrans.png)
 
-*Aperçu dessiné sur PC, avec des données d'exemple.*
+![Les jeux, les repas, le souffle et Spotify](docs/images/apercu-jeux.png)
+
+*Aperçus dessinés sur PC, avec des données d'exemple.*
 
 | Dossier | Contenu |
 | --- | --- |
@@ -101,7 +104,7 @@ Si la carte n'est pas détectée, maintiens BOOT, branche l'USB, puis relâche B
 
 ### Vérifier la carte
 
-Ouvre le moniteur série à 115200 bauds. Le diagnostic doit afficher OK pour l'écran, la PSRAM, le tactile, l'audio et l'accéléromètre.
+Ouvre le moniteur série à 115200 bauds. Le diagnostic doit afficher OK pour l'écran, la PSRAM, le tactile, l'audio, le micro et l'accéléromètre.
 
 | Commande | Effet |
 | --- | --- |
@@ -109,6 +112,10 @@ Ouvre le moniteur série à 115200 bauds. Le diagnostic doit afficher OK pour l'
 | `s` | Joue tous les sons |
 | `d` | Affiche le diagnostic |
 | `p` | Passe à l'écran suivant |
+| `j` | Passe à l'activité suivante |
+| `k` | Lance la boule ou les dés |
+| `q` | Pose une question |
+| `v` | Affiche les mesures du micro pendant 20 secondes |
 | `m` | Ouvre les réglages |
 
 La liste complète des tests à faire avant de fermer la figurine est dans le [LISEZMOI du programme](programme/LISEZMOI.md).
@@ -208,6 +215,8 @@ sauf pendant une partie ou quand le minuteur tourne à l'écran.
 | La secouer | Elle est étourdie |
 | La soulever | Elle est surprise |
 | La retourner | Elle grogne et grimace jusqu'à ce qu'on la redresse |
+| Souffler dessus | Elle plisse les yeux ; après un long souffle, elle souffle à son tour |
+| Toucher la bulle où elle pense à un plat | Le repas s'ouvre |
 | 70 secondes sans contact | Elle s'inquiète |
 | 2 minutes sans contact | Elle bâille, puis s'endort, baisse la lumière et affiche l'heure |
 | Garder le doigt immobile 8 secondes | Elle ouvre les réglages |
@@ -220,16 +229,33 @@ sauf pendant une partie ou quand le minuteur tourne à l'écran.
 | Météo | Temps actuel, minimum et maximum du jour | |
 | Minuteur | 25 minutes de concentration, puis 5 minutes de pause | Tape : lancer ou arrêter. Glisser vers le haut ou le bas : durée |
 | Messages | Un mot gentil tiré au hasard | Tape : un autre message |
-| Pluie de bulles | 30 secondes pour éclater les bulles : verte +1, dorée +3, piquante -2 | Tape : jouer |
+| Jeux | Menu des sept activités | Tape : ouvrir une activité |
 | Nous | Nombre de câlins et jours passés ensemble | |
+
+### Les jeux et le repas
+
+| Activité | Comment jouer |
+| --- | --- |
+| Repas | Fais glisser un plat jusqu'à sa bouche. Son plat préféré change chaque jour. |
+| Boule | Pose une question à voix haute, puis secoue la figurine, souffle dessus ou touche l'écran. |
+| Bulles | 30 secondes pour éclater les bulles : verte +1, dorée +3, piquante -2. |
+| Écho | Répète la suite de couleurs et de notes, de plus en plus longue. |
+| Réflexe | Touche l'écran dès qu'il devient vert. |
+| Dés | Secoue ou touche pour lancer. Glisse vers le haut ou le bas pour passer d'un dé à deux. |
+| Musique | Joue avec les ronds. Après quatre notes et un silence, elle rejoue ta mélodie. |
+
+La flèche en bas de l'écran, ou un glissement sur le côté, ramène au menu.
 
 ### Ce qu'elle fait toute seule
 
 - Elle salue au premier contact de la matinée, de l'après-midi et de la soirée.
+- Elle a faim au bout de 5 heures environ.
+- Elle pose de temps en temps une petite question, avec deux réponses à toucher.
 - Elle affiche parfois un message, sans bruit. Un rappel de pause peut aussi être activé.
 - Le réveil sonne pendant une minute au plus. Un contact sur l'écran l'arrête.
 - De 23 h à 7 h, elle est silencieuse et tamisée. Seul le réveil peut sonner.
-- Elle souhaite l'anniversaire, et la neige tombe à partir du 15 décembre.
+- Le jour de l'anniversaire, un gâteau apparaît : il faut souffler les bougies.
+- La neige tombe à partir du 15 décembre.
 
 L'heure, la météo, le réveil, le mode nuit, l'anniversaire et la neige ont besoin du WiFi. L'heure est perdue quand on débranche la figurine.
 
@@ -249,12 +275,29 @@ Si ton réseau manque dans la liste, il est peut-être en 5 GHz : la figurine ne
 | WiFi | Réseau (2,4 GHz), mot de passe, ville pour la météo |
 | Toi | Prénom, anniversaire, messages |
 | Réveil et pauses | Heure et jours du réveil, durées du minuteur, rappel de pause |
-| Écran et son | Volume, luminosité, heures de nuit, neige, orientation de l'image |
+| Écran et son | Volume, luminosité, heures de nuit, neige, réaction au souffle, orientation de l'image |
+| Spotify | Afficher l'écran, oublier le compte relié |
 
 Pour quitter sans rien changer, touche l'écran. Sinon, elle redémarre seule après 10 minutes sans téléphone connecté.
 
 Ces réglages restent dans la carte : ils ne sont ni dans le code ni dans les fichiers `.bin`.
 La météo vient d'[Open-Meteo](https://open-meteo.com/), qui ne reçoit que la ville et ses coordonnées.
+
+### Relier Spotify
+
+Il faut un compte Premium, et le WiFi doit être réglé.
+
+1. Sur la page de réglages, coche « Afficher l'écran Spotify » et enregistre.
+2. Glisse jusqu'à l'écran Spotify, puis scanne le QR code avec un téléphone connecté au même WiFi.
+3. Suis les trois étapes de la page : créer un accès sur [developer.spotify.com](https://developer.spotify.com/dashboard), donner l'autorisation, coller l'adresse obtenue.
+
+L'écran montre la pochette, le titre, l'artiste et l'album, avec les boutons précédent, pause et suivant. Spotify doit être ouvert sur un appareil.
+La figurine ne reçoit jamais le mot de passe Spotify, et l'autorisation est à renouveler environ tous les six mois.
+
+### Micro et vie privée
+
+Le micro mesure seulement le volume et la part de sons graves, pour reconnaître un souffle. Rien n'est enregistré ni envoyé.
+Il se désactive sur la page de réglages. Pour changer sa sensibilité, ajuste `SOUFFLE_MINI` et `SOUFFLE_GRAVE` dans `config.h`.
 
 ### Installer une nouvelle version
 
@@ -291,6 +334,7 @@ Recompile ensuite le programme.
 | Le visage n'est pas droit | Change l'orientation sur la page de réglages. |
 | Les sons grésillent | Baisse le volume : glisse vers le bas sur le visage. |
 | Aucun son la nuit | C'est normal de 23 h à 7 h. Change les heures sur la page de réglages. |
+| Elle réagit mal au souffle | Souffle 2 ou 3 secondes, à 10 ou 15 cm. Sinon, ajuste la sensibilité dans `config.h`. |
 | Ni heure ni météo | Vérifie le WiFi (2,4 GHz seulement) et la ville sur la page de réglages. |
 | La figurine ne démarre qu'avec le bouton PWR | Règle-le avant de fermer : ce bouton ne sera plus accessible. |
 
@@ -326,7 +370,11 @@ stateDiagram-v2
 | --- | --- |
 | `KirbyCompanion.ino` | Démarrage, boucle principale, capteurs, audio et moniteur série |
 | `comportement.cpp` | Humeurs et réactions au toucher |
-| `compagnon.cpp` | Écrans, gestes, minuteur, réveil, messages et jeu |
+| `compagnon.cpp` | Écrans, gestes, minuteur, réveil, messages, questions, souffle et jeu des bulles |
+| `jeux.cpp` | Repas, boule, écho, réflexe, dés et musique |
+| `souffle.cpp`, `micro.cpp` | Réglage du micro et détection du souffle |
+| `spotify.cpp`, `lecture.cpp`, `pochette.cpp` | Liaison avec Spotify, lecture des réponses et pochettes |
+| `codeqr.cpp` | QR codes |
 | `mouvement.cpp` | Détection des secousses, du soulèvement et du retournement |
 | `scene.cpp`, `toile.cpp` | Dessin des écrans, formes et textes |
 | `affichage.cpp` | Envoi des images à l'écran |
@@ -339,9 +387,9 @@ stateDiagram-v2
 Les principaux choix techniques :
 
 - **Affichage par bandes :** l'image est calculée par bandes de 16 lignes, et seules celles qui ont changé sont envoyées.
-  La figurine est ainsi passée de 13 à environ 47 images par seconde.
-- **Travail réparti sur les deux cœurs :** l'envoi à l'écran, le son et la météo ont chacun leur tâche FreeRTOS.
-- **Logique séparée du matériel :** les humeurs, les écrans, le jeu et les mouvements se testent sur PC.
+  La figurine est ainsi passée de 13 à environ 47 images par seconde, ou 18 quand la neige fait redessiner tout l'écran.
+- **Travail réparti sur les deux cœurs :** l'envoi à l'écran, le son, la météo et Spotify ont chacun leur tâche FreeRTOS.
+- **Logique séparée du matériel :** les humeurs, les écrans, les jeux, le souffle et les mouvements se testent sur PC.
 - **Mémoire flash ménagée :** les réglages et les câlins sont enregistrés par lots.
 - **Retour en arrière :** si un programme reçu par WiFi plante dans ses 15 premières secondes, la carte doit reprendre l'ancien.
   Après trois plantages de suite, elle ouvre la page de réglages.
@@ -352,17 +400,20 @@ Les principaux choix techniques :
 Au 25 décembre 2026 :
 
 - [x] Modèle 3D de 80 mm terminé
-- [x] Version 2 installée sur la vraie carte : écran, tactile, audio et accéléromètre OK, 45 à 49 images par seconde
-- [x] Écran de réglages corrigé : il s'ouvre sur la vraie carte et trouve les réseaux WiFi
-- [x] Écran du minuteur accéléré, de 16 à 24 images par seconde
-- [ ] Lecture du QR code, connexion au WiFi, météo et sensibilité aux mouvements à confirmer sur la vraie carte
+- [x] Version 3 installée sur la vraie carte : tous les écrans, jeux et sons essayés pendant plus de 7 minutes, sans plantage
+- [x] Redémarrage en boucle sur le visage et plantage de l'écran de réglages corrigés
+- [x] Connexion au WiFi
+- [ ] Souffle, secousses, météo et liaison Spotify à confirmer sur la vraie carte
+- [ ] Test de plusieurs heures
+- [ ] Affichage plus fluide quand il neige, en préparation
 - [ ] Pièces imprimées et figurine montée : le montage n'a été vérifié que sur le modèle 3D
 
 ## Licences et droits
 
 Ce projet utilise [GFX Library for Arduino](https://github.com/moononournation/Arduino_GFX) (BSD),
-[SensorLib](https://github.com/lewisxhe/SensorsLib) (MIT), le pilote `es8311` d'Espressif (Apache 2.0),
+[SensorLib](https://github.com/lewisxhe/SensorsLib) (MIT), les pilotes `es8311` et `es7210` d'Espressif (Apache 2.0),
 la police [Fredoka](programme/outils/OFL.txt) (SIL OFL 1.1) et les données météo d'[Open-Meteo](https://open-meteo.com/) (CC BY 4.0).
 Les détails sont dans [LICENCES.md](LICENCES.md).
 
-Kirby appartient à Nintendo et HAL Laboratory. Projet personnel de fan, sans lien avec eux.
+Kirby appartient à Nintendo et HAL Laboratory. Spotify est une marque de Spotify AB.
+Projet personnel de fan, sans lien avec eux.
