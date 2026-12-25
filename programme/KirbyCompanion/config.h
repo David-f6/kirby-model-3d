@@ -19,6 +19,11 @@ constexpr int I2S_MCLK = 42, I2S_BCLK = 9, I2S_WS = 45, I2S_DOUT = 8, I2S_DIN = 
 constexpr int AMPLI = 46;
 constexpr int FREQ_AUDIO = 16000;
 
+// --- Micro ES7210 : à ajuster avec la commande « v » du moniteur série ---
+constexpr uint8_t MICRO_ADRESSE = 0x40;
+constexpr float SOUFFLE_MINI = 1200;   // volume minimal d'un souffle
+constexpr float SOUFFLE_GRAVE = .28f;  // part minimale de sons graves (la voix en a moins)
+
 // --- Comportement (millisecondes) ---
 constexpr uint32_t PERIODE_IMAGE = 20;         // 50 images/s au maximum
 constexpr uint32_t DUREE_CONTENT = 2500, DUREE_BOOP = 1000, DUREE_COLERE = 3000, DUREE_ETOURDI = 3500;
@@ -31,4 +36,6 @@ constexpr uint32_t APPUI_ANNEAU = 3000;        // l'anneau de progression appara
 constexpr uint32_t APPUI_MAINTENANCE = 8000;   // doigt immobile : page de réglages
 constexpr uint32_t DUREE_MAINTENANCE = 600000; // retour automatique après 10 min
 constexpr uint32_t RETOUR_VISAGE = 45000;      // les autres écrans reviennent au visage
+constexpr uint32_t DELAI_QUESTION = 1500000;   // une petite question toutes les 25 à 50 min
+constexpr uint32_t PERIODE_FAIM = 200000;      // perd 1 % de satiété : faim après 5 h environ
 constexpr uint32_t DELAI_MOT_DOUX = 5400000;   // un message spontané toutes les 1 h 30 environ

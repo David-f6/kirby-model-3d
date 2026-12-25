@@ -23,12 +23,16 @@ struct Config {
   uint8_t rappelMin = 0;                // rappel de pause, 0 : aucun
   uint8_t luminosite = 170, volume = 70, rotation = 0;
   uint8_t saisons = 1, motsDoux = 1;
+  uint8_t micro = 1, spotify = 0;
 };
 
 struct Souvenirs {  // ce que la figurine retient d'elle-même
   uint32_t calins = 0;
   uint16_t record = 0;
   int32_t premierJour = 0;  // jours depuis 1970, 0 : inconnu
+  uint16_t repas = 0;
+  uint8_t satiete = 60, libre = 0;  // 0 : grande faim, 100 : ventre plein
+  uint16_t echo = 0, reflexe = 0;  // records : longueur de suite, millisecondes (0 : aucun)
 };
 
 struct Heure {
@@ -45,5 +49,25 @@ struct Meteo {
   char ville[40] = "";
 };
 
+struct Qr {
+  int cote = 0;  // 0 : pas de QR code
+  uint32_t lignes[41][2] = {};
+  bool noir(int x, int y) const { return lignes[y][x / 32] >> (x % 32) & 1; }
+};
+
+constexpr int COTE_POCHETTE = 190;
+struct EtatSpotify {
+  enum Phase : uint8_t { ETEINT, SANS_WIFI, A_LIER, RIEN, PRET } phase = ETEINT;
+  char titre[96] = "", artiste[96] = "", album[96] = "";
+  bool joue = false;
+  uint32_t progres = 0, duree = 0, recu = 0;  // ms ; recu : instant de la réponse
+  const uint16_t *pochette = nullptr;         // COTE_POCHETTE x COTE_POCHETTE, RGB565
+  char message[72] = "";                      // problème à expliquer
+  char adresse[48] = "";                      // page de liaison, sur le WiFi de la maison
+  Qr qr;
+};
+enum CommandeSpotify : uint8_t { SPO_RIEN, SPO_LECTURE, SPO_SUIVANT, SPO_PRECEDENT };
+
 enum Mouvement : uint8_t { MVT_AUCUN, MVT_SECOUE, MVT_SOULEVE, MVT_RETOURNE, MVT_REDRESSE };
-enum Page : uint8_t { PAGE_VISAGE, PAGE_HORLOGE, PAGE_METEO, PAGE_MINUTEUR, PAGE_MESSAGE, PAGE_JEU, PAGE_NOUS, NB_PAGES };
+enum Page : uint8_t { PAGE_VISAGE, PAGE_HORLOGE, PAGE_METEO, PAGE_MINUTEUR, PAGE_MESSAGE, PAGE_JEU, PAGE_NOUS,
+                      PAGE_SPOTIFY, NB_PAGES };

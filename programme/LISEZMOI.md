@@ -22,7 +22,8 @@ Si la carte n'est pas détectée : maintiens BOOT, branche l'USB, puis relâche 
 
 ## Utilisation
 
-Glisse le doigt à gauche ou à droite pour changer d'écran : visage, horloge, météo, minuteur, messages, jeu, nous.
+Glisse le doigt à gauche ou à droite pour changer d'écran : visage, horloge, météo, minuteur, messages, jeux, nous,
+et Spotify s'il est activé dans les réglages.
 
 | Geste sur le visage | Réaction |
 | --- | --- |
@@ -32,12 +33,23 @@ Glisse le doigt à gauche ou à droite pour changer d'écran : visage, horloge, 
 | Glisser vers le haut ou le bas | Volume (luminosité sur l'horloge) |
 | Secouer, soulever, retourner | Étourdi, surpris, grimace |
 | 2 minutes sans contact | Bâille puis s'endort en affichant l'heure |
+| Souffler sur elle | Plisse les yeux ; après un long souffle, elle souffle à son tour |
+| Toucher la bulle où elle pense à un plat | Ouvre le repas (elle a faim) |
 | Doigt immobile 8 secondes | Réglages |
 
 - **Minuteur** : une tape lance ou arrête, glisser vers le haut ou le bas change la durée. La pause s'enchaîne toute seule.
-- **Jeu « Pluie de bulles »** : 30 secondes pour éclater les bulles. Verte +1, dorée +3, piquante -2.
+- **Repas** : fais glisser un plat jusqu'à sa bouche. Son plat préféré change chaque jour. Elle a faim au bout de 5 heures environ.
+- **Boule** : pose une question à voix haute, puis secoue-la, souffle dessus ou touche l'écran.
+- **Bulles** : 30 secondes pour éclater les bulles. Verte +1, dorée +3, piquante -2.
+- **Écho** : répète la suite de couleurs et de notes, de plus en plus longue.
+- **Réflexe** : touche l'écran dès qu'il devient vert.
+- **Dés** : secoue ou touche pour lancer. Glisse vers le haut pour passer à deux dés.
+- **Musique** : joue avec les ronds. Après quatre notes et un silence, elle rejoue ta mélodie.
+- **Petites questions** : de temps en temps, elle en pose une, avec deux réponses à toucher. Elle n'en pose pas la nuit ni pendant le minuteur.
+- **Anniversaire** : un gâteau apparaît. Il faut souffler les bougies.
+- Dans une activité, la flèche en bas ou un glissement sur le côté ramène au menu.
 - **Nous** : compte les câlins et les jours passés ensemble.
-- **Sans WiFi** : visages, sons, mouvements, minuteur, messages et jeu fonctionnent. L'heure, la météo, le réveil, la nuit,
+- **Sans WiFi** : visages, sons, souffle, mouvements, minuteur, messages, repas et jeux fonctionnent. L'heure, la météo, le réveil, la nuit,
   l'anniversaire et la neige ont besoin du WiFi pour connaître la date. L'heure est perdue quand on débranche.
 
 ## Réglages au téléphone (pour la personne qui reçoit la figurine)
@@ -48,6 +60,22 @@ Glisse le doigt à gauche ou à droite pour changer d'écran : visage, horloge, 
 
 Une tape sur l'écran quitte les réglages sans rien changer. La météo vient d'open-meteo.com, qui ne reçoit que la ville et ses coordonnées.
 Les réglages restent dans la carte. Ils ne sont ni dans le code ni dans les fichiers `.bin`.
+
+## Spotify
+
+Il faut un compte Premium. Cela se règle avec la personne qui l'utilise, sur son téléphone :
+
+1. Dans les réglages, coche « Afficher l'écran Spotify » et enregistre. Le WiFi doit être configuré.
+2. Glisse jusqu'à l'écran Spotify et scanne le QR code avec un téléphone sur le même WiFi.
+3. Suis les trois étapes de la page : créer un accès sur developer.spotify.com, donner l'autorisation, coller l'adresse obtenue.
+
+L'écran montre la pochette, le titre, l'artiste et l'album, avec précédent, pause et suivant. Spotify doit être ouvert sur un appareil.
+Spotify demande de renouveler l'autorisation tous les 180 jours. Le mot de passe Spotify n'est jamais donné à la figurine.
+
+## Micro
+
+Il sert seulement à mesurer le volume pour reconnaître un souffle. Rien n'est enregistré ni envoyé, et il se désactive dans les réglages.
+Si elle réagit mal, ajuste `SOUFFLE_MINI` et `SOUFFLE_GRAVE` dans `config.h` avec les mesures de la commande `v`.
 
 ## Reprogrammer une fois la figurine fermée
 
@@ -63,9 +91,10 @@ de suite, elle doit ouvrir la page de réglages. Un programme qui démarre mais 
 
 ## Tests à faire AVANT de fermer la figurine
 
-Moniteur série à 115200 bauds. Commandes : `A` à `P` (majuscules) pour les 16 visages, `s` tous les sons, `p` écran suivant, `m` réglages, `d` diagnostic.
+Moniteur série à 115200 bauds. Commandes : `A` à `P` (majuscules) pour les 16 visages, `s` tous les sons, `p` écran suivant, `j` jeu suivant, `k` lancer (boule, dés),
+`q` question, `v` mesures du micro pendant 20 s, `m` réglages, `d` diagnostic.
 
-- [ ] Le diagnostic affiche OK pour l'écran, la PSRAM, le tactile, l'audio et l'accéléromètre.
+- [ ] Le diagnostic affiche OK pour l'écran, la PSRAM, le tactile, l'audio, le micro et l'accéléromètre.
 - [ ] **Programmer deux fois de suite à travers la rallonge USB-C, sans toucher BOOT.** Certaines rallonges ne transportent que
       l'alimentation : dans ce cas l'ordinateur ne voit pas la carte, et il faut changer de rallonge.
 - [ ] **Débrancher, attendre 10 s, rebrancher : elle démarre sans appuyer sur PWR.** Sinon, il faut garder un accès à ce bouton.
@@ -80,8 +109,8 @@ Moniteur série à 115200 bauds. Commandes : `A` à `P` (majuscules) pour les 16
 - Compilé pour cette carte (noyau esp32 3.3.10) et démarré dans un émulateur ESP32-S3, sans écran ni WiFi.
 - Logique, gestes, mini-jeu, réveil, mouvements, dessins et sons : testés sur PC.
 - Installé sur la vraie carte le 24 décembre 2026 : diagnostic OK, 45 à 49 images/s.
-- 25 décembre 2026 : correction de l'écran de réglages, qui plantait à l'affichage du QR code, liste des réseaux plus visible
-  et minuteur plus rapide.
-- Restent à essayer : météo, sensibilité aux mouvements.
+- 25 décembre 2026 : réglages corrigés, puis repas, souffle, questions, sept activités et Spotify ajoutés.
+- Même jour : redémarrage en boucle sur le visage corrigé (la tâche qui parle à l'écran ne laissait aucun repos au cœur 0).
+- Restent à essayer sur la carte : souffle, boule et dés en secouant, liaison Spotify.
 
-Police Fredoka : licence SIL OFL 1.1 (`outils/OFL.txt`). Pilote `es8311` : Espressif, licence Apache 2.0, repris du dépôt Waveshare.
+Police Fredoka : licence SIL OFL 1.1 (`outils/OFL.txt`). Réglage du micro repris du pilote `es7210` d'Espressif, licence Apache 2.0. Pilote `es8311` : Espressif, licence Apache 2.0, repris du dépôt Waveshare.

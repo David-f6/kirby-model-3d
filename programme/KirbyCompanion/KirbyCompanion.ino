@@ -10,7 +10,7 @@
  * l'USB utilisable pour reprogrammer la figurine sans appuyer sur BOOT.
  *
  * Où modifier quoi : comportement.cpp (humeurs), compagnon.cpp (écrans et gestes), scene.cpp (dessins),
- * sons.cpp (sons), maintenance.cpp (page de réglages), reseau.cpp (heure et météo).
+ * jeux.cpp (jeux et repas), souffle.cpp (micro), spotify.cpp, sons.cpp (sons), maintenance.cpp (page de réglages), reseau.cpp (heure et météo).
  */
 #include <Arduino.h>
 #include <ESP_I2S.h>
@@ -23,9 +23,12 @@
 #include "config.h"
 #include "es8311.h"
 #include "maintenance.h"
+#include "micro.h"
 #include "mouvement.h"
 #include "reseau.h"
 #include "scene.h"
+#include "souffle.h"
+#include "spotify.h"
 #include "stockage.h"
 
 static TouchDrvCST92xx tactile;
@@ -37,6 +40,9 @@ static Compagnon moi;
 static Acces acces;
 static DetecteurMouvement detecteur;
 static bool ecranOk = false, tactileOk = false, audioOk = false, imuOk = false;
+static bool microOk = false;
+static DetecteurSouffle ecoute;         // seulement dans tacheAudio, sauf l'affichage des mesures
+static volatile float souffle = 0;
 static float imagesParSeconde = 0, calculMs = 0;
 
 // Compte les plantages rapprochés ; survit à un redémarrage, pas à un débranchement.
@@ -64,21 +70,33 @@ static bool demarrerAudio() {
 }
 
 static void tacheAudio(void *) {
-  static int16_t bloc[256 * 2];
+  static int16_t bloc[256 * 2], mono[256];
   Synthe synthe;
-  int silence = 0;
+  int silence = 0, sourdine = 60;
   while (true) {
     Son s;
-    // Au repos on attend un son ; sinon on regarde sans attendre si un autre le remplace.
-    if (xQueueReceive(fileSons, &s, synthe.actif() || silence > 0 ? 0 : portMAX_DELAY) == pdTRUE) {
+    // Avec le micro, la lecture donne le rythme (16 ms). Sans micro, on dort en attendant un son.
+    const bool repos = !synthe.actif() && silence <= 0;
+    if (xQueueReceive(fileSons, &s, repos && !microOk ? portMAX_DELAY : 0) == pdTRUE) {
       synthe.jouer(s);
       digitalWrite(AMPLI, HIGH);
       silence = 20;  // environ 0,3 s de zéros avant de couper l'ampli (pas de souffle)
     }
-    if (!synthe.actif()) --silence;
-    for (int i = 0; i < 256; ++i) bloc[2 * i] = bloc[2 * i + 1] = synthe.echantillon();
-    i2s.write((uint8_t *)bloc, sizeof bloc);
-    if (silence <= 0) digitalWrite(AMPLI, LOW);
+    if (synthe.actif() || silence > 0) {
+      if (!synthe.actif()) --silence;
+      for (int i = 0; i < 256; ++i) bloc[2 * i] = bloc[2 * i + 1] = synthe.echantillon();
+      i2s.write((uint8_t *)bloc, sizeof bloc);
+      if (silence <= 0) digitalWrite(AMPLI, LOW);
+      sourdine = 25;  // ne pas s'écouter soi-même
+    }
+    if (!microOk) continue;
+    if (i2s.readBytes((char *)bloc, sizeof bloc) != sizeof bloc) {
+      vTaskDelay(1);
+      continue;
+    }
+    for (int i = 0; i < 256; ++i) mono[i] = (bloc[2 * i] + bloc[2 * i + 1]) / 2;
+    souffle = ecoute.maj(mono, 256, sourdine > 0);
+    if (sourdine > 0) --sourdine;
   }
 }
 
@@ -132,15 +150,16 @@ static void diagnostic() {
   const auto ok = [](bool b) { return b ? "OK" : "ECHEC"; };
   float x = 0, y = 0, z = 0;
   if (imuOk) imu.getAccelerometer(x, y, z);
-  Serial.println("\n--- Figurine v2 ---");
+  Serial.println("\n--- Figurine v3 ---");
   Serial.printf("Ecran : %s\nPSRAM : %s\nTactile : %s\nAudio : %s\n", ok(ecranOk), ok(psramFound()), ok(tactileOk), ok(audioOk));
+  Serial.printf("Micro : %s (volume %.0f)\n", ok(microOk), ecoute.niveau);
   Serial.printf("Accelerometre : %s (%.2f %.2f %.2f)\n", ok(imuOk), x, y, z);
   Serial.printf("WiFi : %s | Heure : %s | Meteo : %s\n", acces.ssid.isEmpty() ? "non regle" : wifiConnecte() ? "connecte" : "non connecte",
                 lireHeure().valide ? "OK" : "-", lireMeteo().valide ? "OK" : "-");
   Serial.printf("%.1f images/s, calcul %.1f ms/image, %lu bandes envoyees\n", imagesParSeconde, calculMs, (unsigned long)bandesEnvoyees());
   Serial.printf("RAM interne libre : %u Ko (minimum %u Ko)\n", heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024,
                 heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL) / 1024);
-  Serial.println("A-P : visages | s : sons | p : ecran suivant | m : reglages | d : diagnostic");
+  Serial.println("A-P : visages | s : sons | p : ecran suivant | j : jeu suivant | k : lancer | q : question | v : micro | m : reglages | d : diagnostic");
 }
 
 static void lireSerie(uint32_t t) {
@@ -154,6 +173,19 @@ static void lireSerie(uint32_t t) {
   }
   if (c == 'd') diagnostic();
   if (c == 'p') moi.changerPage(Page((moi.page + 1) % NB_PAGES));
+  if (c == 'j') {  // activité suivante du menu de jeux
+    const int a = moi.page == PAGE_JEU ? (moi.jeux.act + 1) % NB_ACTIVITES : ACT_BULLES;
+    moi.changerPage(PAGE_JEU);
+    moi.jeux.ouvrir(Activite(a), t);
+  }
+  if (c == 'q') moi.changerPage(PAGE_VISAGE), moi.poserQuestion();
+  static uint32_t finMesures = 0, prochaineMesure = 0;
+  if (c == 'v') finMesures = t + 20000, prochaineMesure = t;  // souffler pour voir les valeurs
+  if ((int32_t)(finMesures - t) > 0 && (int32_t)(t - prochaineMesure) >= 0) {
+    prochaineMesure = t + 200;
+    Serial.printf("micro : volume %.0f, fond %.0f, graves %.2f, souffle %.2f\n", ecoute.niveau, ecoute.bruit, ecoute.grave, (float)souffle);
+  }
+  if (c == 'k') moi.jeux.lancer();  // comme une secousse : boule et dés
   if (c == 'm') modeReglages(moi, acces, doigtPose);
   if (c == 's') sonSuivant = 1, prochainSon = t;
   if (sonSuivant && (int32_t)(t - prochainSon) >= 0) {
@@ -192,11 +224,13 @@ void setup() {
   }
 
   audioOk = demarrerAudio();
+  microOk = audioOk && demarrerMicro();
   imuOk = demarrerImu();
   Wire.setClock(400000);  // après l'audio, qui se règle à 100 kHz
   fileSons = xQueueCreate(1, sizeof(Son));
   if (audioOk) xTaskCreatePinnedToCore(tacheAudio, "audio", 4096, nullptr, 3, nullptr, 0);
   demarrerReseau(acces, moi.config);
+  if (moi.config.spotify && acces.ssid.length()) demarrerSpotify();
 
   moi.demarrer(millis(), esp_random());
   reglerLuminosite(moi.config.luminosite);
@@ -222,9 +256,14 @@ void loop() {
   }
   e.heure = heure;
   e.meteo = meteo;
+  e.souffle = souffle;
+  static EtatSpotify spotify;
+  lireSpotify(spotify);
+  e.spotify = &spotify;
 
   moi.maj(e);
   jouer(moi.son);
+  commanderSpotify(moi.commande);
   if (moi.maintenance) modeReglages(moi, acces, doigtPose);
 
   static int luminosite = -1;
@@ -260,6 +299,7 @@ void loop() {
 
   lireSerie(t);
   gererReseau();
+  gererSpotify(moi.page == PAGE_SPOTIFY);
 
   static bool valide = false;
   if (!valide && t > 15000) {

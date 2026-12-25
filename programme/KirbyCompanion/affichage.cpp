@@ -21,7 +21,14 @@ static volatile uint32_t envoyees = 0;
 // Seule cette tâche parle à l'écran, donc aucun conflit sur le bus.
 static void tacheEnvoi(void *) {
   Ordre o;
+  uint32_t pause = millis();
   while (true) {
+    // L'envoi attend l'écran en occupant le coeur 0 : si l'image change sans arrêt, la file ne se vide jamais.
+    // Sans cette pause, le système croit la carte bloquée au bout de 5 s et la redémarre.
+    if (millis() - pause >= 20) {
+      vTaskDelay(1);
+      pause = millis();
+    }
     xQueueReceive(aEnvoyer, &o, portMAX_DELAY);
     if (!o.points) {
       ecran->setBrightness(o.y);

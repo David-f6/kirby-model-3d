@@ -3,7 +3,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 ICI = Path(__file__).parent
-TEXTE = "".join(map(chr, range(32, 127))) + "°«»·àâäçéèêëîïôöùûüÿœæÀÂÇÉÈÊËÎÏÔÙÛÜŒ’‘“”…–€"
+TEXTE = "".join(map(chr, range(32, 127))) + "".join(map(chr, range(0xA1, 0x180))) + "’‘“”…–—€"
 CHIFFRES = "0123456789:°-–/ "
 POLICES = [("PETITE", 27, 500, TEXTE), ("MOYENNE", 38, 600, TEXTE),
            ("GRANDE", 66, 600, CHIFFRES), ("ENORME", 122, 600, CHIFFRES)]
