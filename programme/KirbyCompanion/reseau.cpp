@@ -159,7 +159,7 @@ void demarrerReseau(const Acces &a, const Config &c) {
   WiFi.setAutoReconnect(true);
   WiFi.begin(a.ssid.c_str(), a.motDePasse.c_str());
   configTzTime("CET-1CEST,M3.5.0,M10.5.0/3", "fr.pool.ntp.org", "pool.ntp.org");
-  if (ville.length()) xTaskCreatePinnedToCore(tacheMeteo, "meteo", 10240, nullptr, 1, nullptr, 0);
+  if (ville.length()) xTaskCreatePinnedToCore(tacheMeteo, "meteo", 10240, nullptr, 1, nullptr, 1);
 }
 
 void gererReseau() {

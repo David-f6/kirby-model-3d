@@ -114,6 +114,11 @@ void Toile::arc(float cx, float cy, float r, float e, float fraction, uint16_t c
   }
 }
 
+void Toile::photo(int x, int y, int cote, const uint16_t *source) {
+  for (int j = y < y0 ? y0 - y : 0; j < cote && y + j < y0 + h; ++j)
+    for (int i = x < 0 ? -x : 0; i < cote && x + i < l; ++i) p[(y + j - y0) * l + x + i] = source[j * cote + i];
+}
+
 // ---------- Visages ----------
 
 struct Zone { int16_t x0, x1, y0, y1; };
