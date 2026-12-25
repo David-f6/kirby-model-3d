@@ -25,6 +25,7 @@ class Toile {
   void rectangle(float x, float y, float w, float ht, float r, uint16_t c);
   // Arc de largeur e, depuis le haut dans le sens horaire. fraction : 0..1
   void arc(float cx, float cy, float r, float e, float fraction, uint16_t c);
+  void photo(int x, int y, int cote, const uint16_t *source);  // carré RGB565, sans transformation
   void image(Image i, const Transformation &t);
   // Texte centré sur cx ; y est le haut de la ligne. Encodage UTF-8.
   void texte(float cx, int y, const char *s, const Police &f, uint16_t c);

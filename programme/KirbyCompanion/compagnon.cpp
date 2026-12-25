@@ -10,10 +10,15 @@ static int borner(int v, int a, int b) { return v < a ? a : v > b ? b : v; }
 void Compagnon::demarrer(uint32_t maintenant, uint32_t graine) {
   t = tPrecedent = derniereAction = maintenant;
   cerveau.demarrer(maintenant, graine);
+  jeux.demarrer(graine * 2654435761u);
   imagePrecedente = cerveau.image;
   luminosite = config.luminosite;
   prochainRappel = maintenant + config.rappelMin * 60000UL;
   prochainMotDoux = maintenant + DELAI_MOT_DOUX;
+  prochaineQuestion = maintenant + DELAI_QUESTION;
+  dernierFaim = maintenant;
+  prochainCreux = maintenant + 600000;
+  jeux.prefere = Plat((graine >> 4) % NB_PLATS);
   preparerMinuteur(false);
   choisirMessage();
   char texte[64];
@@ -25,6 +30,8 @@ void Compagnon::demarrer(uint32_t maintenant, uint32_t graine) {
 void Compagnon::annoncer(const char *texte, uint32_t duree, Son s, Image i) {
   snprintf(alerte, sizeof alerte, "%s", texte);
   finAlerte = t + duree;
+  question = nullptr;
+  if (page == PAGE_JEU && jeux.act != ACT_BULLES) jeux.ouvrir(jeux.act, t);  // partie interrompue
   cerveau.reveiller(t);
   cerveau.forcer(STATE_HAPPY, i, duree, t);
   jouer(s);
@@ -32,9 +39,13 @@ void Compagnon::annoncer(const char *texte, uint32_t duree, Son s, Image i) {
 
 void Compagnon::changerPage(Page p) {
   page = p;
+  question = nullptr;
   derniereAction = t;
   if (p == PAGE_MESSAGE) choisirMessage();
-  if (p == PAGE_JEU) jeu = JEU_ACCUEIL;
+  if (p == PAGE_JEU) {
+    jeu = JEU_ACCUEIL;
+    jeux.ouvrir(ACT_MENU, t);
+  }
 }
 
 // ---------- Messages ----------
@@ -59,6 +70,83 @@ void Compagnon::choisirMessage() {
   message[l] = 0;
 }
 
+// ---------- Petites questions ----------
+
+static const Question QUESTIONS[] = {
+    {"J'ai faim, on mange ?", "Oui !", "Attends", "", "Mon ventre gargouille…", IMG_JOYEUX, IMG_INQUIET, ACT_REPAS},
+    {"On joue à un jeu ?", "Allez !", "Non", "", "Une autre fois, alors.", IMG_JOYEUX, IMG_SOURIRE, ACT_BULLES},
+    {"Ça va aujourd'hui ?", "Oui !", "Bof", "Super, ça me fait plaisir !", "Courage, je reste avec toi.", IMG_JOYEUX, IMG_CLIN, ACT_MENU},
+    {"Je peux avoir un câlin ?", "Viens là", "Plus tard", "Merci, j'en avais besoin !", "Je patiente…", IMG_RIRE, IMG_PETIT_O, ACT_MENU},
+    {"Thé ou café ?", "Thé", "Café", "Avec un biscuit pour moi ?", "Attention, ça réveille !", IMG_CLIN, IMG_FOU, ACT_MENU},
+    {"La mer ou la montagne ?", "La mer", "Montagne", "On part quand ?", "Je prends mon bonnet !", IMG_ECLAT, IMG_JOYEUX, ACT_MENU},
+    {"Tu as bu de l'eau ?", "Oui", "Oups", "Bravo, continue !", "Un grand verre, hop hop !", IMG_JOYEUX, IMG_MALIN, ACT_MENU},
+    {"Plutôt matin ou soir ?", "Matin", "Soir", "Moi, je dors encore…", "On veille ensemble ?", IMG_BAILLEMENT, IMG_MALIN, ACT_MENU},
+    {"Tu me trouves drôle ?", "Très", "Un peu", "Je le savais !", "Je vais m'entraîner.", IMG_ECLAT, IMG_GRIMACE, ACT_MENU},
+    {"Ton projet avance ?", "Oui !", "Doucement", "Raconte-moi tout !", "Petit à petit, ça compte.", IMG_JOYEUX, IMG_CLIN, ACT_MENU},
+    {"Tu veux un secret ?", "Dis-moi", "Garde-le", "J'adore ton bureau.", "Motus et bouche cousue.", IMG_CLIN, IMG_MALIN, ACT_MENU},
+    {"Je fais une grimace ?", "Vas-y !", "Non merci", "Et voilà !", "Dommage, elle était belle.", IMG_GRIMACE, IMG_PETIT_O, ACT_MENU},
+};
+constexpr int NB_QUESTIONS = sizeof QUESTIONS / sizeof *QUESTIONS;
+
+void Compagnon::poserQuestion() {
+  int k = souvenirs.satiete < 40 ? 0 : 1 + cerveau.hasard(NB_QUESTIONS - 1);
+  if (k == derniereQuestion) k = 1 + k % (NB_QUESTIONS - 1);
+  derniereQuestion = k;
+  question = &QUESTIONS[k];
+  finQuestion = t + 25000;
+  cerveau.reveiller(t);
+  cerveau.forcer(STATE_HAPPY, IMG_PETIT_O, 1200, t);
+  prochaineQuestion = t + DELAI_QUESTION + cerveau.hasard(DELAI_QUESTION);
+}
+
+void Compagnon::repondre(bool a) {
+  const Question q = *question;
+  question = nullptr;
+  if (a && q.suiteA != ACT_MENU) {
+    changerPage(PAGE_JEU);
+    jeux.ouvrir(q.suiteA, t);
+    jouer(SON_CONTENT);
+  } else {
+    annoncer(a ? q.reponseA : q.reponseB, 4500, SON_CONTENT, a ? q.visageA : q.visageB);
+  }
+}
+
+// ---------- Souffle ----------
+
+void Compagnon::souffle(uint32_t dt) {
+  const float force = config.micro ? entree.souffle : 0;
+  const bool avant = vent > .12f;
+  vent += (1 - expf(-float(dt) / (force > vent ? 80 : 180))) * (force - vent);
+  const bool encore = vent > .12f;
+  if (encore) derniereAction = t;
+  if (page == PAGE_JEU && jeux.act == ACT_BOULE && force > 0) jeux.lancer();
+  if (page != PAGE_VISAGE || alarme || question) {
+    dureeVent = 0;
+    return;
+  }
+  if (encore) {
+    dureeVent += dt;
+    cerveau.reveiller(t);
+    cerveau.forcer(STATE_BOOP, IMG_ECLAT, 400, t);  // face au vent, les yeux plissés
+    if (bougies && dureeVent > 500) {
+      bougies = false;
+      jourBougies = entree.heure.jourAbsolu;
+      annoncer("Bravo ! Fais un vœu…", 8000, SON_FETE, IMG_JOYEUX);
+      dureeVent = 0;
+    }
+  } else if (avant) {
+    if (dureeVent > 1500) {  // elle gonfle les joues et souffle à son tour
+      cerveau.forcer(STATE_BOOP, IMG_JOUES, 1500, t);
+      souffleRetour = t ? t : 1;
+      jouer(SON_SOUFFLE);
+    } else if (dureeVent > 250 && !alerte[0]) {
+      cerveau.forcer(STATE_BOOP, IMG_CHOC, 900, t);
+      jouer(SON_BOOP);
+    }
+    dureeVent = 0;
+  }
+}
+
 // ---------- Gestes ----------
 
 void Compagnon::tape() {
@@ -71,8 +159,25 @@ void Compagnon::tape() {
       choisirMessage();
       jouer(SON_POP);
       break;
+    case PAGE_SPOTIFY:
+      if (!entree.spotify || entree.spotify->phase != EtatSpotify::PRET || y0 < 335 || y0 > 415) break;
+      commande = abs(x0 - TAILLE / 2) < 45 ? SPO_LECTURE : x0 < TAILLE / 2 ? SPO_PRECEDENT : SPO_SUIVANT;
+      jouer(SON_PAGE);
+      break;
     case PAGE_JEU:
-      if (jeu != JEU_PARTIE && (jeu == JEU_ACCUEIL || jeuReste == 0)) {
+      if (jeux.act == ACT_BULLES && jeu == JEU_PARTIE) break;
+      if (jeux.act == ACT_MENU) {
+        const int a = Jeux::activiteEn(x0, y0);
+        if (a == ACT_MENU) break;
+        jeux.ouvrir(Activite(a), t);
+        jeu = JEU_ACCUEIL;
+        jouer(SON_POP);
+      } else if (Jeux::surRetour(x0, y0)) {
+        jeux.ouvrir(ACT_MENU, t);
+        jouer(SON_PAGE);
+      } else if (jeux.act != ACT_BULLES) {
+        jeux.tape();
+      } else if (jeu != JEU_PARTIE && (jeu == JEU_ACCUEIL || jeuReste == 0)) {
         jeu = JEU_PARTIE;
         score = 0;
         nouveauRecord = false;
@@ -86,9 +191,25 @@ void Compagnon::tape() {
 }
 
 void Compagnon::glisse(int dx, int dy) {
-  if (page == PAGE_JEU && jeu == JEU_PARTIE) return;
+  if (enPartie()) return;
+  if (page == PAGE_JEU && jeux.act != ACT_MENU) {
+    if (abs(dx) > abs(dy)) {
+      jeux.ouvrir(ACT_MENU, t);
+      jouer(SON_PAGE);
+      return;
+    }
+    if (jeux.act == ACT_DES) {
+      jeux.des = 3 - jeux.des;
+      jeux.ouvrir(ACT_DES, t);
+      jouer(SON_PAGE);
+      return;
+    }
+  }
   if (abs(dx) > abs(dy)) {
-    changerPage(Page((page + (dx < 0 ? 1 : NB_PAGES - 1)) % NB_PAGES));
+    int p = page;
+    do p = (p + (dx < 0 ? 1 : NB_PAGES - 1)) % NB_PAGES;
+    while (!pageVisible(p));
+    changerPage(Page(p));
     jouer(SON_PAGE);
     return;
   }
@@ -116,17 +237,29 @@ void Compagnon::glisse(int dx, int dy) {
 void Compagnon::gestes() {
   const Entree &e = entree;
   if (e.touche) {
+    const bool absence = t - derniereAction > 600000;
     vuEn = derniereAction = t;
     if (!presse) {
+      if (absence && cerveau.hasard(2)) prochaineQuestion = t + 7000;  // contente de te revoir
       presse = true;
       aBouge = false;
-      ignorerAppui = alarme;  // ce toucher-là ne sert qu'à arrêter la sonnerie
+      ignorerAppui = alarme || (alerte[0] && page != PAGE_VISAGE);  // ce toucher-là ne sert qu'à fermer l'annonce
       debutAppui = t;
       x0 = e.x, y0 = e.y;
-      if (alarme) {
+      if (ignorerAppui) {
         alarme = false;
         finAlerte = t;
-      } else if (page == PAGE_JEU && jeu == JEU_PARTIE) {  // éclater la bulle la plus proche
+      } else if (question) {
+        ignorerAppui = true;
+        if (e.y > 340) repondre(e.x < TAILLE / 2);
+      } else if (bulleFaim() && e.x > 300 && e.y < 150) {
+        ignorerAppui = true;
+        changerPage(PAGE_JEU);
+        jeux.ouvrir(ACT_REPAS, t);
+        jouer(SON_POP);
+      } else if (page == PAGE_JEU && jeux.act != ACT_BULLES) {
+        ignorerAppui = jeux.appui(e.x, e.y, souvenirs);
+      } else if (enPartie()) {  // éclater la bulle la plus proche
         Bulle *cible = nullptr;
         float meilleure = 1e9f;
         for (Bulle &b : bulles) {
@@ -141,10 +274,12 @@ void Compagnon::gestes() {
         }
       }
     }
+    else if (ignorerAppui && page == PAGE_JEU) jeux.glisser(e.x, e.y);
     x1 = e.x, y1 = e.y;
     if (abs(x1 - x0) > 30 || abs(y1 - y0) > 30) aBouge = true;
   } else if (presse && t - vuEn > 100) {
     presse = false;
+    jeux.lever(souvenirs);
     const uint32_t duree = vuEn - debutAppui;
     const int dx = x1 - x0, dy = y1 - y0;
     if (ignorerAppui) return;
@@ -160,7 +295,12 @@ void Compagnon::mouvement(Mouvement m) {
   retournee = m == MVT_RETOURNE;
   cerveau.reveiller(t);
   derniereAction = t;
-  if (page == PAGE_JEU && jeu == JEU_PARTIE) return;
+  question = nullptr;
+  if (enPartie()) return;
+  if (page == PAGE_JEU && !alerte[0] && (jeux.act == ACT_BOULE || jeux.act == ACT_DES)) {
+    if (m == MVT_SECOUE) jeux.lancer();
+    return;
+  }
   switch (m) {
     case MVT_SECOUE:
       if (page != PAGE_MINUTEUR) page = PAGE_VISAGE;
@@ -191,6 +331,8 @@ void Compagnon::temps() {
     const int d = config.nuitDebut, f = config.nuitFin;
     nuit = d < f ? h.h >= d && h.h < f : d > f && (h.h >= d || h.h < f);
     fete = config.annivMois && h.mois == config.annivMois && h.jour == config.annivJour;
+    bougies = fete && jourBougies != h.jourAbsolu;
+    jeux.prefere = Plat(uint32_t(h.jourAbsolu) * 5 % NB_PLATS);  // change chaque jour
     neige = config.saisons && h.mois == 12 && h.jour >= 15;
     if (!souvenirs.premierJour) {
       souvenirs.premierJour = h.jourAbsolu;
@@ -218,7 +360,12 @@ void Compagnon::temps() {
     alerte[0] = 0;
     alarme = false;
   }
-  const bool occupe = alerte[0] || page != PAGE_VISAGE || nuit;
+  if (question && (atteint(t, finQuestion) || page != PAGE_VISAGE)) question = nullptr;
+  if (t - dernierFaim > PERIODE_FAIM) {
+    dernierFaim = t;
+    if (souvenirs.satiete) --souvenirs.satiete;
+  }
+  const bool occupe = alerte[0] || page != PAGE_VISAGE || nuit || question;
 
   // Salutation au premier contact de la matinée, de l'après-midi et de la soirée
   if (h.valide && cerveau.calin && !alerte[0]) {
@@ -239,11 +386,20 @@ void Compagnon::temps() {
     }
   }
 
-  if (config.rappelMin && !alerte[0] && atteint(t, prochainRappel)) {
+  if (config.rappelMin && !alerte[0] && !question && atteint(t, prochainRappel)) {
     prochainRappel = t + config.rappelMin * 60000UL;
     if (!occupe) annoncer("Petite pause ? Étire-toi et bois un verre d'eau.", 15000, SON_NOTIF, IMG_CLIN);
   }
-  if (!alerte[0] && atteint(t, prochainMotDoux)) {  // attend la fin d'un rappel
+  if (faim() && !occupe && !alerte[0] && atteint(t, prochainCreux)) {
+    prochainCreux = t + 3 * 3600000UL;
+    annoncer("J'ai un petit creux…", 6000, SON_AUCUN, IMG_INQUIET);
+  }
+  if (!alerte[0] && atteint(t, prochaineQuestion)) {
+    if (config.motsDoux && !occupe && !minuteurMarche && !presse) poserQuestion();
+    else if (occupe || minuteurMarche) prochaineQuestion = t + 300000;
+    else if (!config.motsDoux) prochaineQuestion = t + DELAI_QUESTION;
+  }
+  if (!alerte[0] && !question && atteint(t, prochainMotDoux)) {  // attend la fin d'un rappel
     prochainMotDoux = t + DELAI_MOT_DOUX / 2 + cerveau.hasard(DELAI_MOT_DOUX);
     if (config.motsDoux && !occupe) {
       choisirMessage();
@@ -288,7 +444,16 @@ void Compagnon::nouvelleBulle(Bulle &b, bool enBas) {
 }
 
 void Compagnon::jouerJeu(uint32_t dt) {
-  if (page != PAGE_JEU) return;
+  if (page != PAGE_JEU || alerte[0]) return;
+  jeux.maj(t, souvenirs);
+  jouer(jeux.son);
+  sauverSouvenirs |= jeux.sauver;
+  jeux.son = SON_AUCUN;
+  jeux.sauver = false;
+  if (jeux.act != ACT_BULLES) {
+    if (jeux.actif()) derniereAction = t;
+    return;
+  }
   if (jeu == JEU_FIN) jeuReste = jeuReste > dt ? jeuReste - dt : 0;  // court délai avant de rejouer
   if (jeu != JEU_PARTIE) return;
   derniereAction = t;
@@ -319,11 +484,13 @@ void Compagnon::maj(const Entree &e) {
   tPrecedent = t;
   son = SON_AUCUN;
   maintenance = sauverConfig = sauverSouvenirs = volumeChange = false;
+  commande = SPO_RIEN;
   const Image avant = cerveau.image;
 
+  jeux.t = t;
   gestes();
-  const bool enJeu = page == PAGE_JEU && jeu == JEU_PARTIE;
-  cerveau.maj(t, e.touche && !ignorerAppui && !enJeu, e.x, e.y, page == PAGE_VISAGE && !alarme);
+  const bool enJeu = enPartie();
+  cerveau.maj(t, e.touche && !ignorerAppui && !enJeu && !question, e.x, e.y, page == PAGE_VISAGE && !alarme);
   jouer(cerveau.son);
   maintenance = cerveau.maintenance;
   if (cerveau.calin) {
@@ -334,11 +501,14 @@ void Compagnon::maj(const Entree &e) {
 
   mouvement(e.mouvement);
   if (retournee && page == PAGE_VISAGE) cerveau.forcer(STATE_ANGRY, IMG_GRIMACE, 400, t);
+  souffle(dt);
   temps();
   minuteur(dt);
   jouerJeu(dt);
 
-  const bool reste = page == PAGE_VISAGE || enJeu || (page == PAGE_MINUTEUR && minuteurMarche);
+  const bool reste = page == PAGE_VISAGE || enJeu || (page == PAGE_MINUTEUR && minuteurMarche) ||
+                     (page == PAGE_SPOTIFY && entree.spotify && !nuit &&
+                      (entree.spotify->phase == EtatSpotify::A_LIER || (entree.spotify->phase == EtatSpotify::PRET && entree.spotify->joue)));
   if (!reste && t - derniereAction > RETOUR_VISAGE) page = PAGE_VISAGE;
 
   // Animation : transition entre deux visages, clignement, regard vers le doigt

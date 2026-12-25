@@ -2,13 +2,14 @@
 #include "affichage.h"
 #include "config.h"
 #include "reseau.h"
+#include "codeqr.h"
 #include "scene.h"
+#include "spotify.h"
 #include <DNSServer.h>
 #include <Update.h>
 #include <WebServer.h>
 #include <WiFi.h>
 #include <esp_ota_ops.h>
-#include <qrcode.h>
 
 // ---------- Retour à l'ancien programme en cas de panne ----------
 
@@ -27,23 +28,12 @@ void validerProgramme() {
 // ---------- Écran ----------
 
 static EcranReglages vue;
-static uint32_t qr[41][2];
 static int progression = 0;
 
 static void dessinReglages(Toile &g, const void *) { dessinerReglages(g, vue); }
 static void dessinPreparation(Toile &g, const void *) { dessinerAttente(g, "Réglages", "Je cherche les réseaux WiFi…", -1); }
 static void dessinAuRevoir(Toile &g, const void *) { dessinerAttente(g, "C'est noté !", "Je redémarre…", -1); }
 static void dessinMaj(Toile &g, const void *) { dessinerAttente(g, "Mise à jour", "Ne me débranche pas !", progression); }
-
-static void garderQr(esp_qrcode_handle_t q) {
-  vue.coteQr = esp_qrcode_get_size(q);
-  if (vue.coteQr > 41) vue.coteQr = 0;
-  memset(qr, 0, sizeof qr);
-  vue.module = [](int x, int y) { return bool(qr[y][x / 32] >> (x % 32) & 1); };
-  for (int y = 0; y < vue.coteQr; ++y)
-    for (int x = 0; x < vue.coteQr; ++x)
-      if (esp_qrcode_get_module(q, x, y)) qr[y][x / 32] |= 1u << (x % 32);
-}
 
 // ---------- Page web ----------
 
@@ -129,10 +119,14 @@ static void envoyerPage(int code, const String &message) {
   h += nombre("Nuit silencieuse et tamisée : début (heure)", "nd", c.nuitDebut, 0, 23);
   h += nombre("Fin (heure, identique au début : pas de nuit)", "nf", c.nuitFin, 0, 23);
   h += coche("Neige en décembre", "saisons", c.saisons);
+  h += coche("Réagir au souffle (le micro mesure seulement le volume, rien n'est enregistré)", "micro", c.micro);
   h += "<label>Orientation de l'image<select name=rot>";
   for (int i = 0; i < 4; ++i)
     h += "<option value=" + String(i) + (i == c.rotation ? " selected>" : ">") + String(i * 90) + "°</option>";
-  h += F("</select></label></fieldset><button>Enregistrer</button>"
+  h += F("</select></label></fieldset><fieldset><legend>Spotify</legend>");
+  h += coche("Afficher l'écran Spotify (il explique comment relier un compte Premium)", "spotify", c.spotify);
+  h += coche("Oublier le compte Spotify relié", "oubli", false);
+  h += F("</fieldset><button>Enregistrer</button>"
          "<details><summary><br>Avancé</summary>");
   h += champ("Mot de passe pour programmer par WiFi depuis l'IDE (8 caractères minimum, vide : inchangé)", "ota", "",
              "type=password minlength=8 maxlength=63");
@@ -189,6 +183,9 @@ static void recevoirReglages() {
   c.reveilSemaine = serveur.hasArg("semaine");
   c.motsDoux = serveur.hasArg("doux");
   c.saisons = serveur.hasArg("saisons");
+  c.micro = serveur.hasArg("micro");
+  c.spotify = serveur.hasArg("spotify");
+  if (serveur.hasArg("oubli")) oublierSpotify();
   c.focusMin = entier("focus", 5, 90, c.focusMin);
   c.pauseMin = entier("pause", 1, 60, c.pauseMin);
   c.rappelMin = entier("rappel", 0, 240, c.rappelMin);
@@ -262,8 +259,7 @@ void modeReglages(Compagnon &c, Acces &a, bool (*toucher)()) {
   vue.ok = WiFi.softAP(vue.reseau, vue.cle, 1, 0, 2);
   char texte[80];
   snprintf(texte, sizeof texte, "WIFI:T:WPA;S:%s;P:%s;;", vue.reseau, vue.cle);
-  esp_qrcode_config_t q = {garderQr, 6, ESP_QRCODE_ECC_LOW};
-  if (esp_qrcode_generate(&q, texte) != ESP_OK) vue.coteQr = 0;
+  genererQr(vue.qr, texte);
   afficher(dessinReglages, nullptr);
   Serial.printf("Reglages : reseau %s, page http://192.168.4.1\n", vue.reseau);
 
