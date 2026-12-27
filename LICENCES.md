@@ -18,10 +18,7 @@ les pilotes Bosch de SensorLib, ou SIL OFL 1.1 et GPL pour la police Unifont de 
 ## Personnage
 
 Kirby appartient à Nintendo et HAL Laboratory. Ce projet est personnel et sans lien avec eux.
-Avant de rendre ce dépôt public, retirer **y compris de l'historique Git** (le plus simple est de créer un nouveau dépôt) :
-
-- `impression-3d/` et les images de `docs/images/` ;
-- `programme/outils/planche.png` et `programme/KirbyCompanion/images.h`, à remplacer par des visages originaux ;
-- les fichiers `.bin`, qui contiennent ces visages.
+Les modèles de `impression-3d/`, les images de `docs/images/`, les visages (`planche.png`, `images.h`) et les fichiers `.bin`
+qui les contiennent s'inspirent de ce personnage : aucune licence n'est accordée dessus, et tout usage commercial est exclu.
 
 Le reste du code n'a pas encore de licence.
